@@ -28,6 +28,7 @@ var algorithms = ["md5", "sha1", "sha256", "sha512"];
 var plugin = {
   templateFunctions: algorithms.map((algorithm) => ({
     name: `hash.${algorithm}`,
+    description: "Hash a value to its hexidecimal representation",
     args: [
       {
         name: "input",
