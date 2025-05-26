@@ -36,9 +36,6 @@ var plugin = {
         }
       ],
       async onRender(ctx, args) {
-        console.log("COOKIE", args.values.cookie_name);
-        const cookies = await ctx.cookies.listNames({});
-        console.log("COOKIES", cookies);
         return ctx.cookies.getValue({ name: String(args.values.cookie_name) });
       }
     }
