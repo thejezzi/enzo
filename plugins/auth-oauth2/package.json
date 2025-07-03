@@ -1,5 +1,5 @@
 {
-  "name": "@yaakapp/auth-oauth2",
+  "name": "@yaak/auth-oauth2",
   "private": true,
   "version": "0.0.1",
   "scripts": {
