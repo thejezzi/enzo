@@ -1,7 +1,7 @@
 import { getModel, settingsAtom, workspacesAtom } from "@yaakapp-internal/models";
 import classNames from "classnames";
 import { useAtomValue } from "jotai";
-import { memo, useCallback, useMemo } from "react";
+import { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { openWorkspaceFromSyncDir } from "../commands/openWorkspaceFromSyncDir";
 import { openWorkspaceSettings } from "../commands/openWorkspaceSettings";
 import { switchWorkspace } from "../commands/switchWorkspace";
@@ -12,19 +12,27 @@ import {
 } from "../hooks/useActiveWorkspace";
 import { useCreateWorkspace } from "../hooks/useCreateWorkspace";
 import { useDeleteSendHistory } from "../hooks/useDeleteSendHistory";
+import { useServerExecutionSettings } from "../hooks/useServerExecutionSettings";
 import { useWorkspaceActions } from "../hooks/useWorkspaceActions";
 import { showDialog } from "../lib/dialog";
 import { importData } from "../lib/importData";
 import { jotaiStore } from "../lib/jotai";
 import { revealInFinderText } from "../lib/reveal";
+import {
+  listServerWorkspaces,
+  workspaceRoleColor,
+  type ServerWorkspace,
+} from "../lib/serverWorkspaces";
 import { CloneGitRepositoryDialog } from "./CloneGitRepositoryDialog";
 import type { ButtonProps } from "./core/Button";
 import { Button } from "./core/Button";
+import { Chip } from "./core/Chip";
 import type { DropdownItem } from "./core/Dropdown";
 import { Icon } from "@yaakapp-internal/ui";
 import type { RadioDropdownItem } from "./core/RadioDropdown";
 import { RadioDropdown } from "./core/RadioDropdown";
 import { SwitchWorkspaceDialog } from "./SwitchWorkspaceDialog";
+import { WorkspaceSettingsDialog } from "./WorkspaceSettingsDialog";
 import { platform } from "@yaakapp-internal/platform";
 
 type Props = Pick<ButtonProps, "className" | "justify" | "forDropdown" | "leftSlot">;
@@ -39,6 +47,31 @@ export const WorkspaceActionsDropdown = memo(function WorkspaceActionsDropdown({
   const workspaceMeta = useAtomValue(activeWorkspaceMetaAtom);
   const { mutate: deleteSendHistory } = useDeleteSendHistory();
   const workspaceActions = useWorkspaceActions();
+
+  // W1: server workspaces are shown read-only in the switcher; clicking one
+  // opens the Team tab instead of switching the active workspace.
+  const { value: serverExec } = useServerExecutionSettings(workspace?.id ?? null);
+  const runnerToken = serverExec?.runnerToken;
+  const runnerUrl = serverExec?.runnerUrl;
+  const [serverWorkspaces, setServerWorkspaces] = useState<ServerWorkspace[]>([]);
+  useEffect(() => {
+    if (workspace == null || runnerToken == null || runnerUrl == null) {
+      setServerWorkspaces([]);
+      return;
+    }
+    let cancelled = false;
+    listServerWorkspaces({ runnerUrl, runnerToken })
+      .then((list) => {
+        if (!cancelled) setServerWorkspaces(list);
+      })
+      .catch(() => {
+        // The switcher never blocks on server errors; the Team tab shows them
+        if (!cancelled) setServerWorkspaces([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [workspace?.id, runnerUrl, runnerToken]);
 
   const openCloneGitRepositoryDialog = useCallback(() => {
     showDialog({
@@ -99,6 +132,19 @@ export const WorkspaceActionsDropdown = memo(function WorkspaceActionsDropdown({
       },
     ];
     const itemsAfter: DropdownItem[] = [
+      ...(serverWorkspaces.length > 0
+        ? [
+            { type: "separator" as const, label: "Team (server)" },
+            ...serverWorkspaces.map((sw) => ({
+              label: sw.name,
+              rightSlot: <Chip color={workspaceRoleColor(sw.role)}>{sw.role}</Chip>,
+              onSelect: () => {
+                if (workspace != null) WorkspaceSettingsDialog.show(workspace.id, "team");
+              },
+            })),
+            { type: "separator" as const },
+          ]
+        : []),
       ...workspaceActions.map((a) => ({
         label: a.label,
         leftSlot: <Icon icon={a.icon ?? "empty"} />,
@@ -139,6 +185,7 @@ export const WorkspaceActionsDropdown = memo(function WorkspaceActionsDropdown({
     openCloneGitRepositoryDialog,
     workspace?.id,
     workspace,
+    serverWorkspaces,
     workspaceActions.map,
     workspaceActions.length,
   ]);
