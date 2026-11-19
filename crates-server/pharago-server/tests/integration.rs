@@ -4,9 +4,11 @@
 use std::time::Duration;
 
 use axum::Json;
-use execution_core::{ExecutionRequest, HttpRequestSpec};
+use execution_core::{ExecutionRequest, GrpcRequestSpec, HttpRequestSpec};
 use futures_util::StreamExt;
 use serde_json::Value;
+
+mod grpc_test_server;
 
 async fn spawn_app(app: axum::Router) -> (String, tokio::task::JoinHandle<()>) {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
@@ -20,12 +22,10 @@ async fn spawn_app(app: axum::Router) -> (String, tokio::task::JoinHandle<()>) {
 #[tokio::test]
 async fn http_execution_streams_ordered_events() {
     // Target server the runner will execute against
-    let (target_url, target_task) = spawn_app(
-        axum::Router::new().route(
-            "/hello",
-            axum::routing::post(|| async { Json(serde_json::json!({ "hello": "world" })) }),
-        ),
-    )
+    let (target_url, target_task) = spawn_app(axum::Router::new().route(
+        "/hello",
+        axum::routing::post(|| async { Json(serde_json::json!({ "hello": "world" })) }),
+    ))
     .await;
 
     // The runner
@@ -39,17 +39,10 @@ async fn http_execution_streams_ordered_events() {
         headers: vec![("content-type".into(), "application/json".into())],
         body: Some(r#"{"ping":1}"#.into()),
     });
-    let resp = client
-        .post(format!("{runner_url}/execute"))
-        .json(&req)
-        .send()
-        .await
-        .unwrap();
+    let resp = client.post(format!("{runner_url}/execute")).json(&req).send().await.unwrap();
     assert_eq!(resp.status(), 200);
-    let execution_id = resp.json::<Value>().await.unwrap()["executionId"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let execution_id =
+        resp.json::<Value>().await.unwrap()["executionId"].as_str().unwrap().to_string();
 
     // Subscribe to the event stream
     let (ws, _resp) = tokio_tungstenite::connect_async(format!(
@@ -87,13 +80,16 @@ async fn http_execution_streams_ordered_events() {
         }
     }
 
-    let kinds: Vec<&str> = events
-        .iter()
-        .map(|e| e["kind"].as_str().unwrap())
-        .collect();
+    let kinds: Vec<&str> = events.iter().map(|e| e["kind"].as_str().unwrap()).collect();
     assert_eq!(
         kinds,
-        vec!["started", "request_headers", "response_headers", "response_message", "completed"],
+        vec![
+            "started",
+            "request_headers",
+            "response_headers",
+            "response_message",
+            "completed"
+        ],
         "event order: {events:?}"
     );
     assert_eq!(events[0]["kind"], "started");
@@ -105,8 +101,7 @@ async fn http_execution_streams_ordered_events() {
         events[3]
     );
     assert_eq!(
-        events[3]["payload_json"],
-        r#""{\"hello\":\"world\"}""#,
+        events[3]["payload_json"], r#""{\"hello\":\"world\"}""#,
         "payload_json is the JSON-encoded body string"
     );
     assert!(events[4]["duration_ms"].as_u64().is_some());
@@ -132,10 +127,12 @@ async fn http_execution_streams_ordered_events() {
             .unwrap();
         match msg {
             tokio_tungstenite::tungstenite::Message::Text(text) => {
-                replayed.push(serde_json::from_str::<Value>(&text).unwrap()["kind"]
-                    .as_str()
-                    .unwrap()
-                    .to_string());
+                replayed.push(
+                    serde_json::from_str::<Value>(&text).unwrap()["kind"]
+                        .as_str()
+                        .unwrap()
+                        .to_string(),
+                );
             }
             tokio_tungstenite::tungstenite::Message::Close(_) => break,
             _ => {}
@@ -143,7 +140,13 @@ async fn http_execution_streams_ordered_events() {
     }
     assert_eq!(
         replayed,
-        vec!["started", "request_headers", "response_headers", "response_message", "completed"],
+        vec![
+            "started",
+            "request_headers",
+            "response_headers",
+            "response_message",
+            "completed"
+        ],
         "replay after terminal: {replayed:?}"
     );
 
@@ -151,27 +154,219 @@ async fn http_execution_streams_ordered_events() {
     runner_task.abort();
 }
 
-#[tokio::test]
-async fn grpc_requests_are_rejected_cleanly() {
-    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+/// Starts a gRPC execution and collects all events from the WS stream until
+/// the terminal event (or timeout). Returns (kinds, events).
+async fn run_grpc_and_collect(
+    runner_url: &str,
+    spec: GrpcRequestSpec,
+) -> (Vec<String>, Vec<Value>) {
     let client = reqwest::Client::new();
     let resp = client
         .post(format!("{runner_url}/execute"))
-        .json(&serde_json::json!({
-            "Grpc": {
-                "endpoint": "http://localhost:1",
-                "service": "s.S",
-                "method": "M",
-                "metadata": [],
-                "message_json": null,
-                "deadline_ms": null
-            }
-        }))
+        .json(&ExecutionRequest::Grpc(spec))
         .send()
         .await
         .unwrap();
-    assert_eq!(resp.status(), 422);
-    assert!(resp.text().await.unwrap().contains("gRPC"));
+    assert_eq!(resp.status(), 200, "gRPC executions are accepted");
+    let execution_id =
+        resp.json::<Value>().await.unwrap()["executionId"].as_str().unwrap().to_string();
+
+    let (ws, _) = tokio_tungstenite::connect_async(format!(
+        "{}/execute/{execution_id}/events",
+        runner_url.replace("http", "ws")
+    ))
+    .await
+    .unwrap();
+    let (_, mut read) = ws.split();
+    let mut events = Vec::new();
+    loop {
+        let msg = tokio::time::timeout(Duration::from_secs(10), read.next())
+            .await
+            .expect("timed out waiting for event")
+            .unwrap()
+            .unwrap();
+        match msg {
+            tokio_tungstenite::tungstenite::Message::Text(text) => {
+                let event: Value = serde_json::from_str(&text).unwrap();
+                let terminal = matches!(
+                    event["kind"].as_str(),
+                    Some("completed") | Some("failed") | Some("cancelled")
+                );
+                events.push(event);
+                if terminal {
+                    break;
+                }
+            }
+            tokio_tungstenite::tungstenite::Message::Close(_) => break,
+            _ => {}
+        }
+    }
+    let kinds = events.iter().map(|e| e["kind"].as_str().unwrap().to_string()).collect();
+    (kinds, events)
+}
+
+fn grpc_spec(
+    endpoint: String,
+    method: &str,
+    message: Option<String>,
+    deadline_ms: Option<u64>,
+) -> GrpcRequestSpec {
+    GrpcRequestSpec {
+        endpoint,
+        service: "test.v1.Echo".into(),
+        method: method.into(),
+        metadata: vec![("x-test".into(), "b2".into())],
+        message_json: message,
+        deadline_ms,
+    }
+}
+
+#[tokio::test]
+async fn grpc_unary_execution_streams_full_event_sequence() {
+    let server = grpc_test_server::spawn().await;
+    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+
+    let (kinds, events) = run_grpc_and_collect(
+        &runner_url,
+        grpc_spec(
+            server.addr.clone(),
+            "Unary",
+            Some(grpc_test_server::echo_request_json("hello grpc")),
+            None,
+        ),
+    )
+    .await;
+
+    assert_eq!(
+        kinds,
+        vec![
+            "started",
+            "request_headers",
+            "request_message",
+            "response_headers",
+            "response_message",
+            "trailers",
+            "completed"
+        ],
+        "events: {events:?}"
+    );
+    assert_eq!(events[0]["location"]["Remote"]["runner"], "pharago-server");
+    assert_eq!(events[1]["headers"][0][0], "x-test");
+    assert_eq!(events[2]["payload_json"], r#"{"text":"hello grpc"}"#);
+    assert_eq!(events[3]["status"], 200);
+    // The echoed payload is the JSON-serialized DynamicMessage
+    assert!(
+        events[4]["payload_json"].as_str().unwrap().contains("hello grpc"),
+        "response payload: {:?}",
+        events[4]
+    );
+    // Trailers carry the OK grpc-status
+    let trailers = &events[5]["items"];
+    assert!(
+        trailers.as_array().unwrap().iter().any(|t| t[0] == "grpc-status" && t[1] == "0"),
+        "trailers: {trailers:?}"
+    );
+    assert!(events[6]["duration_ms"].as_u64().is_some());
+
+    task.abort();
+}
+
+#[tokio::test]
+async fn grpc_server_streaming_emits_multiple_response_messages() {
+    let server = grpc_test_server::spawn().await;
+    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+
+    let (kinds, events) = run_grpc_and_collect(
+        &runner_url,
+        grpc_spec(
+            server.addr.clone(),
+            "ServerStream",
+            Some(grpc_test_server::echo_request_json("stream me")),
+            None,
+        ),
+    )
+    .await;
+
+    assert_eq!(
+        kinds,
+        vec![
+            "started",
+            "request_headers",
+            "request_message",
+            "response_headers",
+            "response_message",
+            "response_message",
+            "response_message",
+            "trailers",
+            "completed"
+        ],
+        "events: {events:?}"
+    );
+    // Each streamed message is distinct (index field 0, 1, 2)
+    for (i, event) in events[4..7].iter().enumerate() {
+        let payload = event["payload_json"].as_str().unwrap();
+        assert!(payload.contains("stream me"), "payload: {payload}");
+        assert!(payload.contains(&format!("\"index\": {i}")), "payload: {payload}");
+    }
+
+    task.abort();
+}
+
+#[tokio::test]
+async fn grpc_unknown_method_fails_cleanly() {
+    let server = grpc_test_server::spawn().await;
+    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+
+    let (kinds, events) = run_grpc_and_collect(
+        &runner_url,
+        grpc_spec(server.addr.clone(), "DoesNotExist", Some("{}".into()), None),
+    )
+    .await;
+
+    assert_eq!(kinds, vec!["started", "request_headers", "failed"], "events: {events:?}");
+    let message = events[2]["message"].as_str().unwrap();
+    assert!(message.contains("DoesNotExist"), "message: {message}");
+
+    task.abort();
+}
+
+#[tokio::test]
+async fn grpc_deadline_exceeded_fails() {
+    let server = grpc_test_server::spawn().await;
+    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+
+    let (kinds, events) = run_grpc_and_collect(
+        &runner_url,
+        grpc_spec(server.addr.clone(), "Slow", Some("{}".into()), Some(300)),
+    )
+    .await;
+
+    assert_eq!(
+        kinds,
+        vec!["started", "request_headers", "request_message", "failed"],
+        "events: {events:?}"
+    );
+    let message = events[3]["message"].as_str().unwrap();
+    assert!(message.contains("deadline"), "message: {message}");
+
+    task.abort();
+}
+
+#[tokio::test]
+async fn grpc_unavailable_endpoint_fails() {
+    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+
+    // Nothing listens on port 1
+    let (kinds, events) = run_grpc_and_collect(
+        &runner_url,
+        grpc_spec("http://127.0.0.1:1".to_string(), "Unary", Some("{}".into()), None),
+    )
+    .await;
+
+    assert_eq!(kinds, vec!["started", "request_headers", "failed"], "events: {events:?}");
+    let message = events[2]["message"].as_str().unwrap();
+    assert!(!message.is_empty(), "failure message: {message}");
+
     task.abort();
 }
 
@@ -185,11 +380,8 @@ async fn unknown_execution_id_fails_on_ws() {
     .await
     .unwrap();
     let (_, mut read) = ws.split();
-    let msg = tokio::time::timeout(Duration::from_secs(5), read.next())
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
+    let msg =
+        tokio::time::timeout(Duration::from_secs(5), read.next()).await.unwrap().unwrap().unwrap();
     let text = match msg {
         tokio_tungstenite::tungstenite::Message::Text(t) => t,
         other => panic!("expected text, got {other:?}"),
@@ -219,10 +411,8 @@ async fn failed_targets_produce_failed_event() {
         .send()
         .await
         .unwrap();
-    let execution_id = resp.json::<Value>().await.unwrap()["executionId"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let execution_id =
+        resp.json::<Value>().await.unwrap()["executionId"].as_str().unwrap().to_string();
 
     let (ws, _) = tokio_tungstenite::connect_async(format!(
         "{}/execute/{execution_id}/events",
