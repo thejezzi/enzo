@@ -13,8 +13,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, State};
-use axum::http::StatusCode;
+use axum::extract::{Path, Request, State};
+use axum::http::{HeaderName, HeaderValue, Method, StatusCode};
+use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -40,7 +41,35 @@ pub fn router() -> Router {
     Router::new()
         .route("/execute", post(execute))
         .route("/execute/:id/events", get(events_ws))
+        .layer(middleware::from_fn(allow_webview_cors))
         .with_state(Registry::default())
+}
+
+/// Permissive CORS so the app's webview can call this runner directly (the
+/// client integration does its own fetch + WebSocket). The runner binds to
+/// 127.0.0.1 only, so cross-origin JS on the same machine is the threat model
+/// anyway — shortcut: wildcard CORS is fine until the runner binds beyond
+/// localhost.
+async fn allow_webview_cors(req: Request, next: Next) -> Response {
+    let mut res = if req.method() == Method::OPTIONS {
+        StatusCode::OK.into_response()
+    } else {
+        next.run(req).await
+    };
+    let headers = res.headers_mut();
+    headers.insert(
+        HeaderName::from_static("access-control-allow-origin"),
+        HeaderValue::from_static("*"),
+    );
+    headers.insert(
+        HeaderName::from_static("access-control-allow-methods"),
+        HeaderValue::from_static("POST, GET, OPTIONS"),
+    );
+    headers.insert(
+        HeaderName::from_static("access-control-allow-headers"),
+        HeaderValue::from_static("*"),
+    );
+    res
 }
 
 /// The name this runner reports in `Started` events.
@@ -49,10 +78,7 @@ fn runner_name() -> String {
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
 
 /// Appends an event to the execution's log and broadcasts it. Returns false
@@ -75,10 +101,7 @@ fn emit(reg: &Registry, id: &str, kind: EventKind) -> bool {
 }
 
 fn is_terminal(kind: &EventKind) -> bool {
-    matches!(
-        kind,
-        EventKind::Completed { .. } | EventKind::Cancelled | EventKind::Failed { .. }
-    )
+    matches!(kind, EventKind::Completed { .. } | EventKind::Cancelled | EventKind::Failed { .. })
 }
 
 async fn execute(
@@ -95,13 +118,10 @@ async fn execute(
 
     let id = uuid::Uuid::new_v4().to_string();
     let (tx, _) = broadcast::channel(256);
-    reg.inner.lock().unwrap().insert(
-        id.clone(),
-        ExecutionEntry {
-            log: EventLog::new(id.clone()),
-            tx: tx.clone(),
-        },
-    );
+    reg.inner
+        .lock()
+        .unwrap()
+        .insert(id.clone(), ExecutionEntry { log: EventLog::new(id.clone()), tx: tx.clone() });
     tokio::spawn(run_execution(reg.clone(), id.clone(), req));
     Ok(Json(serde_json::json!({ "executionId": id })))
 }
@@ -111,40 +131,20 @@ async fn run_execution(reg: Registry, id: String, req: ExecutionRequest) {
     emit(
         &reg,
         &id,
-        EventKind::Started {
-            location: ExecutionLocation::Remote {
-                runner: runner_name(),
-            },
-        },
+        EventKind::Started { location: ExecutionLocation::Remote { runner: runner_name() } },
     );
 
     let ExecutionRequest::Http(spec) = req else {
-        emit(
-            &reg,
-            &id,
-            EventKind::Failed {
-                message: "unsupported request kind".to_string(),
-            },
-        );
+        emit(&reg, &id, EventKind::Failed { message: "unsupported request kind".to_string() });
         return;
     };
 
-    emit(
-        &reg,
-        &id,
-        EventKind::RequestHeaders {
-            headers: spec.headers.clone(),
-        },
-    );
+    emit(&reg, &id, EventKind::RequestHeaders { headers: spec.headers.clone() });
 
     match execute_http(&spec).await {
         Ok((status, payload_json)) => {
             emit(&reg, &id, EventKind::ResponseHeaders { status });
-            emit(
-                &reg,
-                &id,
-                EventKind::ResponseMessage { payload_json },
-            );
+            emit(&reg, &id, EventKind::ResponseMessage { payload_json });
         }
         Err(message) => {
             emit(&reg, &id, EventKind::Failed { message });
@@ -152,13 +152,7 @@ async fn run_execution(reg: Registry, id: String, req: ExecutionRequest) {
         }
     }
 
-    emit(
-        &reg,
-        &id,
-        EventKind::Completed {
-            duration_ms: start.elapsed().as_millis() as u64,
-        },
-    );
+    emit(&reg, &id, EventKind::Completed { duration_ms: start.elapsed().as_millis() as u64 });
 }
 
 /// Executes an HTTP request with yaak-http and returns (status, JSON-encoded
@@ -193,10 +187,8 @@ async fn execute_http(spec: &HttpRequestSpec) -> Result<(u16, String), String> {
     let drain = tokio::spawn(async move { while event_rx.recv().await.is_some() {} });
 
     let send_task = tokio::spawn(async move { sender.send(sendable, event_tx).await });
-    let response = send_task
-        .await
-        .map_err(|e| format!("engine panicked: {e}"))?
-        .map_err(|e| e.to_string())?;
+    let response =
+        send_task.await.map_err(|e| format!("engine panicked: {e}"))?.map_err(|e| e.to_string())?;
     let status = response.status;
     let (body_bytes, _stats) = response.bytes().await.map_err(|e| e.to_string())?;
     drain.abort();
@@ -222,11 +214,7 @@ async fn stream_events(mut socket: WebSocket, reg: Registry, id: String) {
             (
                 entry.tx.subscribe(),
                 entry.log.events().to_vec(),
-                entry
-                    .log
-                    .events()
-                    .last()
-                    .is_some_and(|e| is_terminal(&e.kind)),
+                entry.log.events().last().is_some_and(|e| is_terminal(&e.kind)),
             )
         })
     };
@@ -236,19 +224,17 @@ async fn stream_events(mut socket: WebSocket, reg: Registry, id: String) {
             execution_id: id.clone(),
             seq: 0,
             timestamp_ms: now_ms(),
-            kind: EventKind::Failed {
-                message: "unknown execution id".to_string(),
-            },
+            kind: EventKind::Failed { message: "unknown execution id".to_string() },
         };
-        let _ = socket
-            .send(Message::Text(serde_json::to_string(&ev).unwrap()))
-            .await;
+        let _ = socket.send(Message::Text(serde_json::to_string(&ev).unwrap())).await;
         let _ = socket.send(Message::Close(None)).await;
         return;
     };
 
     for event in replay {
-        let Ok(text) = serde_json::to_string(&event) else { return };
+        let Ok(text) = serde_json::to_string(&event) else {
+            return;
+        };
         if socket.send(Message::Text(text)).await.is_err() {
             return;
         }
@@ -262,7 +248,9 @@ async fn stream_events(mut socket: WebSocket, reg: Registry, id: String) {
         match rx.recv().await {
             Ok(event) => {
                 let terminal = is_terminal(&event.kind);
-                let Ok(text) = serde_json::to_string(&event) else { return };
+                let Ok(text) = serde_json::to_string(&event) else {
+                    return;
+                };
                 if socket.send(Message::Text(text)).await.is_err() {
                     return;
                 }
