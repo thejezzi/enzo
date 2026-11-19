@@ -6116,7 +6116,10 @@ dependencies = [
  "futures-util",
  "http",
  "log 0.4.35",
+ "pharago-auth",
+ "pharago-test-oidc",
  "reqwest",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-stream",
@@ -6124,6 +6127,7 @@ dependencies = [
  "tonic",
  "tonic-reflection",
  "tower-service",
+ "url",
  "uuid",
  "yaak-grpc",
  "yaak-http",
@@ -6133,7 +6137,7 @@ dependencies = [
 name = "pharago-test-oidc"
 version = "0.1.0"
 dependencies = [
- "axum",
+ "axum 0.7.9",
  "base64 0.22.1",
  "chrono",
  "env_logger",

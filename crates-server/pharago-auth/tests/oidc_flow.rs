@@ -4,12 +4,15 @@
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use pharago_auth::{
-    AuthError, OidcClient, OidcClientConfig, challenge_s256, fetch_discovery, generate_verifier,
-    validate_id_token, TokenExpectations,
+    AuthError, OidcClient, OidcClientConfig, TokenExpectations, challenge_s256, fetch_discovery,
+    generate_verifier, validate_id_token,
 };
 use pharago_test_oidc::spawn_test_provider;
 use reqwest::redirect::Policy;
 use url::Url;
+
+/// redirect_uri used by every test; the provider echoes it back.
+const REDIRECT_URI: &str = "http://127.0.0.1:9090/callback";
 
 fn http_client_no_redirect() -> reqwest::Client {
     reqwest::Client::builder().redirect(Policy::none()).build().unwrap()
@@ -19,7 +22,6 @@ fn client_config(issuer: &str, client_id: &str) -> OidcClientConfig {
     OidcClientConfig {
         issuer: issuer.to_string(),
         client_id: client_id.to_string(),
-        redirect_uri: "http://127.0.0.1:9090/callback".to_string(),
         scopes: vec!["openid".into(), "email".into()],
     }
 }
@@ -31,12 +33,8 @@ async fn follow_authorize(http: &reqwest::Client, authorize_url: &str) -> (Strin
     assert_eq!(resp.status(), reqwest::StatusCode::FOUND);
     let location = resp.headers()["location"].to_str().unwrap().to_string();
     let url = Url::parse(&location).unwrap();
-    let get = |k: &str| {
-        url.query_pairs()
-            .find(|(key, _)| key == k)
-            .map(|(_, v)| v.to_string())
-            .unwrap()
-    };
+    let get =
+        |k: &str| url.query_pairs().find(|(key, _)| key == k).map(|(_, v)| v.to_string()).unwrap();
     (get("code"), get("state"))
 }
 
@@ -55,7 +53,7 @@ async fn happy_path_discovery_authorize_exchange_validate() {
         .unwrap();
 
     let (verifier, state, nonce) = (generate_verifier(), "s3cr3t-state", "n0nce-123");
-    let authorize_url = client.authorize_url(state, nonce, &verifier).unwrap();
+    let authorize_url = client.authorize_url(REDIRECT_URI, state, nonce, &verifier).unwrap();
     let url = Url::parse(&authorize_url).unwrap();
     let pairs: Vec<(String, String)> =
         url.query_pairs().map(|(k, v)| (k.to_string(), v.to_string())).collect();
@@ -76,7 +74,7 @@ async fn happy_path_discovery_authorize_exchange_validate() {
     assert!(!code.is_empty());
 
     // Token exchange with the correct verifier succeeds.
-    let tokens = client.exchange_code(&code, &verifier).await.unwrap();
+    let tokens = client.exchange_code(&code, REDIRECT_URI, &verifier).await.unwrap();
     let id_token = tokens.id_token.expect("provider issues id_token");
     assert_eq!(id_token.split('.').count(), 3);
 
@@ -95,9 +93,9 @@ async fn tampered_signature_is_rejected() {
         .unwrap();
 
     let verifier = generate_verifier();
-    let authorize_url = client.authorize_url("st", "no", &verifier).unwrap();
+    let authorize_url = client.authorize_url(REDIRECT_URI, "st", "no", &verifier).unwrap();
     let (code, _) = follow_authorize(&http, &authorize_url).await;
-    let tokens = client.exchange_code(&code, &verifier).await.unwrap();
+    let tokens = client.exchange_code(&code, REDIRECT_URI, &verifier).await.unwrap();
     let id_token = tokens.id_token.unwrap();
 
     // Flip a character in the signature segment.
@@ -123,9 +121,10 @@ async fn wrong_issuer_is_rejected() {
         .unwrap();
 
     let verifier = generate_verifier();
-    let authorize_url = client.authorize_url("st", "no", &verifier).unwrap();
+    let authorize_url = client.authorize_url(REDIRECT_URI, "st", "no", &verifier).unwrap();
     let (code, _) = follow_authorize(&http, &authorize_url).await;
-    let id_token = client.exchange_code(&code, &verifier).await.unwrap().id_token.unwrap();
+    let id_token =
+        client.exchange_code(&code, REDIRECT_URI, &verifier).await.unwrap().id_token.unwrap();
 
     let err = validate_id_token(
         client.jwks_cache(),
@@ -150,7 +149,7 @@ async fn expired_token_is_rejected() {
         .unwrap();
 
     let verifier = generate_verifier();
-    let authorize_url = client.authorize_url("st", "no", &verifier).unwrap();
+    let authorize_url = client.authorize_url(REDIRECT_URI, "st", "no", &verifier).unwrap();
     let (code, _) = follow_authorize(&http, &authorize_url).await;
 
     // Mint an already-expired ID token via the provider's TEST-ONLY
@@ -161,7 +160,7 @@ async fn expired_token_is_rejected() {
         .form(&[
             ("grant_type", "authorization_code"),
             ("code", code.as_str()),
-            ("redirect_uri", "http://127.0.0.1:9090/callback"),
+            ("redirect_uri", REDIRECT_URI),
             ("client_id", "test-client"),
             ("code_verifier", verifier.as_str()),
             ("pharago_test_exp", expired.as_str()),
@@ -170,10 +169,8 @@ async fn expired_token_is_rejected() {
         .await
         .unwrap();
     assert_eq!(resp.status(), reqwest::StatusCode::OK);
-    let id_token: String = resp.json::<serde_json::Value>().await.unwrap()["id_token"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let id_token: String =
+        resp.json::<serde_json::Value>().await.unwrap()["id_token"].as_str().unwrap().to_string();
 
     let err = client.validate_id_token(&id_token, "no").await.unwrap_err();
     assert!(matches!(err, AuthError::Expired), "got: {err:?}");
@@ -184,17 +181,23 @@ async fn wrong_audience_is_rejected() {
     let provider = spawn_test_provider().await;
     let http = http_client_no_redirect();
     // Token is minted for "other-client" but validated expecting "test-client".
-    let issuer_client = OidcClient::new(http.clone(), client_config(&provider.issuer, "other-client"))
-        .await
-        .unwrap();
+    let issuer_client =
+        OidcClient::new(http.clone(), client_config(&provider.issuer, "other-client"))
+            .await
+            .unwrap();
     let validator = OidcClient::new(http.clone(), client_config(&provider.issuer, "test-client"))
         .await
         .unwrap();
 
     let verifier = generate_verifier();
-    let authorize_url = issuer_client.authorize_url("st", "no", &verifier).unwrap();
+    let authorize_url = issuer_client.authorize_url(REDIRECT_URI, "st", "no", &verifier).unwrap();
     let (code, _) = follow_authorize(&http, &authorize_url).await;
-    let id_token = issuer_client.exchange_code(&code, &verifier).await.unwrap().id_token.unwrap();
+    let id_token = issuer_client
+        .exchange_code(&code, REDIRECT_URI, &verifier)
+        .await
+        .unwrap()
+        .id_token
+        .unwrap();
 
     let err = validator.validate_id_token(&id_token, "no").await.unwrap_err();
     assert!(matches!(err, AuthError::ClaimMismatch(_)), "got: {err:?}");
@@ -209,15 +212,19 @@ async fn wrong_nonce_is_rejected_and_verifier_must_match() {
         .unwrap();
 
     let verifier = generate_verifier();
-    let authorize_url = client.authorize_url("st", "expected-nonce", &verifier).unwrap();
+    let authorize_url =
+        client.authorize_url(REDIRECT_URI, "st", "expected-nonce", &verifier).unwrap();
     let (code, _) = follow_authorize(&http, &authorize_url).await;
-    let id_token = client.exchange_code(&code, &verifier).await.unwrap().id_token.unwrap();
+    let id_token =
+        client.exchange_code(&code, REDIRECT_URI, &verifier).await.unwrap().id_token.unwrap();
 
     let err = client.validate_id_token(&id_token, "other-nonce").await.unwrap_err();
     assert!(matches!(err, AuthError::ClaimMismatch(_)), "got: {err:?}");
 
-    // The same code cannot be replayed (single use).
-    assert!(client.exchange_code(&code, &verifier).await.is_err());
+    // The same code cannot be replayed (single use); the error carries the
+    // provider's OAuth error body.
+    let err = client.exchange_code(&code, REDIRECT_URI, &verifier).await.unwrap_err();
+    assert!(err.to_string().contains("invalid_grant"), "got: {err}");
 }
 
 #[tokio::test]
@@ -228,11 +235,12 @@ async fn bad_code_verifier_fails_token_exchange() {
         .await
         .unwrap();
 
-    let authorize_url = client.authorize_url("st", "no", &generate_verifier()).unwrap();
+    let authorize_url =
+        client.authorize_url(REDIRECT_URI, "st", "no", &generate_verifier()).unwrap();
     let (code, _) = follow_authorize(&http, &authorize_url).await;
 
     // base64url of 32 zero bytes is in the verifier alphabet but wrong here.
     let wrong = URL_SAFE_NO_PAD.encode([0u8; 32]);
-    let result = client.exchange_code(&code, &wrong).await;
+    let result = client.exchange_code(&code, REDIRECT_URI, &wrong).await;
     assert!(result.is_err(), "exchange with wrong verifier must fail");
 }

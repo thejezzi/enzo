@@ -22,6 +22,8 @@ pub enum AuthError {
     Expired,
     #[error("key error: {0}")]
     Key(String),
+    #[error("token exchange failed: {0}")]
+    TokenExchange(String),
     #[error("database error: {0}")]
     Db(#[from] rusqlite::Error),
 }

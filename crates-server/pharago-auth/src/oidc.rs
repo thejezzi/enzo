@@ -7,11 +7,30 @@ use crate::idtoken::{IdClaims, JwksCache, TokenExpectations, validate_id_token};
 use crate::pkce::challenge_s256;
 use serde::Deserialize;
 
+/// Turns a token-endpoint error response into a message that carries the
+/// OAuth error (`error` / `error_description`) when the body is JSON, or the
+/// raw body otherwise.
+fn describe_oauth_error(status: reqwest::StatusCode, body: &str) -> String {
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(body) {
+        if let Some(error) = v["error"].as_str() {
+            return match v["error_description"].as_str() {
+                Some(desc) => format!("token endpoint returned {status}: {error}: {desc}"),
+                None => format!("token endpoint returned {status}: {error}"),
+            };
+        }
+    }
+    let body = body.trim();
+    if body.is_empty() {
+        format!("token endpoint returned {status}")
+    } else {
+        format!("token endpoint returned {status}: {body}")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct OidcClientConfig {
     pub issuer: String,
     pub client_id: String,
-    pub redirect_uri: String,
     pub scopes: Vec<String>,
 }
 
@@ -32,7 +51,6 @@ pub struct OidcClient {
     http: reqwest::Client,
     issuer: String,
     client_id: String,
-    redirect_uri: String,
     scope: String,
     endpoints: DiscoveryDoc,
     jwks: JwksCache,
@@ -52,7 +70,6 @@ impl OidcClient {
             },
             issuer: config.issuer,
             client_id: config.client_id,
-            redirect_uri: config.redirect_uri,
             http,
             endpoints,
             jwks,
@@ -69,8 +86,11 @@ impl OidcClient {
 
     /// Build the authorization redirect URL with PKCE S256
     /// (response_type=code, client_id, redirect_uri, scope, state, nonce).
+    /// The `redirect_uri` is per-call so server callers can pass through what
+    /// the login was started with (and reuse it for the code exchange).
     pub fn authorize_url(
         &self,
+        redirect_uri: &str,
         state: &str,
         nonce: &str,
         code_verifier: &str,
@@ -81,7 +101,7 @@ impl OidcClient {
             let mut q = url.query_pairs_mut();
             q.append_pair("response_type", "code");
             q.append_pair("client_id", &self.client_id);
-            q.append_pair("redirect_uri", &self.redirect_uri);
+            q.append_pair("redirect_uri", redirect_uri);
             q.append_pair("scope", &self.scope);
             q.append_pair("state", state);
             q.append_pair("nonce", nonce);
@@ -92,10 +112,12 @@ impl OidcClient {
     }
 
     /// Exchange an authorization code (plus its PKCE verifier) for tokens at
-    /// the token endpoint.
+    /// the token endpoint. A 4xx/5xx answer is reported with the OAuth error
+    /// body (e.g. `invalid_grant`) so callers see why the exchange failed.
     pub async fn exchange_code(
         &self,
         code: &str,
+        redirect_uri: &str,
         code_verifier: &str,
     ) -> Result<TokenResponse, AuthError> {
         let resp = self
@@ -104,13 +126,17 @@ impl OidcClient {
             .form(&[
                 ("grant_type", "authorization_code"),
                 ("code", code),
-                ("redirect_uri", self.redirect_uri.as_str()),
+                ("redirect_uri", redirect_uri),
                 ("client_id", self.client_id.as_str()),
                 ("code_verifier", code_verifier),
             ])
             .send()
-            .await?
-            .error_for_status()?;
+            .await?;
+        let status = resp.status();
+        if status.is_client_error() || status.is_server_error() {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(AuthError::TokenExchange(describe_oauth_error(status, &body)));
+        }
         Ok(resp.json().await?)
     }
 
