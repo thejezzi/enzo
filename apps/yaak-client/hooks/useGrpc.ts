@@ -2,6 +2,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { platform } from "@yaakapp-internal/platform";
 import type { GrpcConnection, GrpcRequest } from "@yaakapp-internal/models";
 import { flushAllModelWrites } from "@yaakapp-internal/models";
+import { executeRemoteGrpcRequest } from "../lib/serverExecution";
 import { jotaiStore } from "../lib/jotai";
 import { minPromiseMillis } from "../lib/minPromiseMillis";
 import { rpc } from "../lib/rpc";
@@ -25,10 +26,17 @@ export function useGrpc(
   const go = useMutation<void, string>({
     mutationKey: ["grpc_go", conn?.id],
     mutationFn: async () => {
-      // Remote gRPC execution is coming (B2); the client does not send gRPC to
-      // the runner yet, so fail fast with a clear message instead
-      if (req != null && getServerExecutionSettings(req.workspaceId).runOnServer) {
-        throw new Error("Running gRPC on the server is not supported yet");
+      if (req != null) {
+        const settings = getServerExecutionSettings(req.workspaceId);
+        if (settings.runOnServer) {
+          await flushAllModelWrites(); // Same guarantee as the local path
+          return executeRemoteGrpcRequest({
+            request: req,
+            runnerUrl: settings.runnerUrl,
+            runnerToken: settings.runnerToken,
+            environmentId: environment?.id ?? null,
+          });
+        }
       }
       await flushAllModelWrites(); // The backend reads the request from the DB
       return rpc<void>("cmd_grpc_go", {

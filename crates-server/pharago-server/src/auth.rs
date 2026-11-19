@@ -18,7 +18,8 @@
 //! Cookie contract: sessions authenticate via `Authorization: Bearer <token>`
 //! first; the callback additionally sets a `pharago_token` cookie (HttpOnly,
 //! Path=/, SameSite=Lax) so browser WebSocket clients that cannot set headers
-//! still authenticate.
+//! still authenticate. As a last fallback, `?token=<token>` on any route is
+//! accepted (desktop-client WebSocket; see `session_token`).
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Extension, Path, Query, Request, State};
@@ -222,18 +223,30 @@ impl AuthState {
 // ---------------------------------------------------------------------------
 
 /// Extract the session token: `Authorization: Bearer <token>` first, then the
-/// `pharago_token` cookie (browser WebSocket fallback).
+/// `pharago_token` cookie (browser WebSocket fallback), then the `?token=`
+/// query parameter (desktop-client WebSocket fallback, which can set neither
+/// headers nor cross-origin cookies).
+/// shortcut: query tokens can end up in access logs — tolerated for local
+/// use, remove this fallback before exposing the runner publicly.
 fn session_token(req: &Request) -> Option<String> {
     if let Some(auth) = req.headers().get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) {
         if let Some(token) = auth.strip_prefix("Bearer ") {
             return Some(token.trim().to_string());
         }
     }
-    let cookie = req.headers().get(header::COOKIE).and_then(|v| v.to_str().ok())?;
-    cookie.split(';').find_map(|c| {
-        let (k, v) = c.trim().split_once('=')?;
-        (k == SESSION_COOKIE).then(|| v.to_string())
-    })
+    let cookie = req.headers().get(header::COOKIE).and_then(|v| v.to_str().ok());
+    if let Some(token) = cookie.and_then(|cookie| {
+        cookie.split(';').find_map(|c| {
+            let (k, v) = c.trim().split_once('=')?;
+            (k == SESSION_COOKIE).then(|| v.to_string())
+        })
+    }) {
+        return Some(token);
+    }
+    url::form_urlencoded::parse(req.uri().query().unwrap_or("").as_bytes())
+        .find(|(k, _)| k == "token")
+        .map(|(_, v)| v.to_string())
+        .filter(|v| !v.is_empty())
 }
 
 /// Protects every route: resolves the session token to a user and stores it

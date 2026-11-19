@@ -3,13 +3,17 @@
 //! workspaces). Users and sessions that the flow itself does not create are
 //! seeded directly into the shared in-memory AuthDb.
 
+use std::time::Duration;
+
 use axum::Router;
 use execution_core::{ExecutionRequest, HttpRequestSpec};
+use futures_util::StreamExt;
 use pharago_auth::{AuthDb, Role, create_session};
 use pharago_server::{AuthConfig, AuthDbSource};
 use pharago_test_oidc::{TEST_EMAIL, TEST_SUB, TestProvider, spawn_test_provider};
 use reqwest::redirect::Policy;
 use serde_json::Value;
+use tokio_tungstenite::tungstenite::Message;
 use url::Url;
 
 const REDIRECT_URI: &str = "http://127.0.0.1:1/callback";
@@ -657,4 +661,92 @@ async fn remove_member_blocks_last_workspace_admin() {
         .await
         .unwrap();
     assert_eq!(resp.status(), 204);
+}
+
+/// Authed router with a single seeded user + token of the given role.
+async fn spawn_app_with_role(role: Role) -> (String, String) {
+    let db = AuthDb::open_in_memory().unwrap();
+    let token = seeded_token(&db, "q-sub", "q@example.local", role);
+    let provider = spawn_test_provider().await;
+    let app = pharago_server::router_with_auth(AuthConfig {
+        enabled: true,
+        db: AuthDbSource::Existing(db),
+        issuer: Some(provider.issuer.clone()),
+        client_id: "test-client".to_string(),
+        scopes: vec!["openid".into()],
+        admin_subs: vec![],
+        admin_emails: vec![],
+    })
+    .await;
+    (spawn_app(app).await, token)
+}
+
+#[tokio::test]
+async fn token_query_param_authenticates_post_and_websocket() {
+    let (base, token) = spawn_app_with_role(Role::Editor).await;
+    let client = reqwest::Client::new();
+    let spec = ExecutionRequest::Http(HttpRequestSpec {
+        url: "http://127.0.0.1:1/nope".into(),
+        method: "GET".into(),
+        headers: vec![],
+        body: None,
+    });
+
+    // POST /execute?token=<valid> starts the execution without any header.
+    let resp =
+        client.post(format!("{base}/execute?token={token}")).json(&spec).send().await.unwrap();
+    assert_eq!(resp.status(), 200, "valid query token authenticates POST");
+    let execution_id =
+        resp.json::<Value>().await.unwrap()["executionId"].as_str().unwrap().to_string();
+
+    // An invalid query token is rejected like a missing one.
+    let resp = client.post(format!("{base}/execute?token=bogus")).json(&spec).send().await.unwrap();
+    assert_eq!(resp.status(), 401, "invalid query token must be rejected");
+
+    // WebSocket with ?token=<valid>: events stream until the terminal close.
+    let (ws, _) = tokio_tungstenite::connect_async(format!(
+        "{}/execute/{execution_id}/events?token={token}",
+        base.replace("http", "ws")
+    ))
+    .await
+    .expect("valid query token must authenticate the WebSocket upgrade");
+    let (_, mut read) = ws.split();
+    let mut kinds: Vec<String> = Vec::new();
+    loop {
+        let msg = tokio::time::timeout(Duration::from_secs(5), read.next())
+            .await
+            .expect("timed out waiting for event")
+            .unwrap()
+            .unwrap();
+        match msg {
+            Message::Text(text) => {
+                let event: Value = serde_json::from_str(&text).unwrap();
+                let kind = event["kind"].as_str().unwrap().to_string();
+                let terminal = matches!(kind.as_str(), "completed" | "failed" | "cancelled");
+                kinds.push(kind);
+                if terminal {
+                    break;
+                }
+            }
+            Message::Close(_) => break,
+            _ => {}
+        }
+    }
+    assert_eq!(kinds.first().map(String::as_str), Some("started"), "kinds: {kinds:?}");
+    // The target is unreachable, so the execution must end in failed.
+    assert_eq!(kinds.last().map(String::as_str), Some("failed"), "kinds: {kinds:?}");
+
+    // WebSocket with ?token=<invalid>: 401 before the upgrade.
+    let err = tokio_tungstenite::connect_async(format!(
+        "{}/execute/{execution_id}/events?token=bogus",
+        base.replace("http", "ws")
+    ))
+    .await
+    .expect_err("invalid query token must refuse the WebSocket upgrade");
+    match err {
+        tokio_tungstenite::tungstenite::Error::Http(resp) => {
+            assert_eq!(resp.status(), 401, "upgrade refused with 401");
+        }
+        other => panic!("expected HTTP error response, got: {other}"),
+    }
 }

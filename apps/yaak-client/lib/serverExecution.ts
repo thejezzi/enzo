@@ -1,10 +1,18 @@
 import type {
+  GrpcConnection,
+  GrpcEvent,
+  GrpcRequest,
   HttpUrlParameter,
   HttpResponse,
   HttpResponseHeader,
   HttpRequest,
 } from "@yaakapp-internal/models";
-import { createWorkspaceModel, foldersAtom, workspacesAtom } from "@yaakapp-internal/models";
+import {
+  createWorkspaceModel,
+  foldersAtom,
+  mergeModelsInStore,
+  workspacesAtom,
+} from "@yaakapp-internal/models";
 import { generateId } from "@yaakapp-internal/lib/generateId";
 import { atom } from "jotai";
 import { appInfo } from "./appInfo";
@@ -31,6 +39,8 @@ import { showToast } from "./toast";
 export interface ServerExecSettings {
   runOnServer: boolean;
   runnerUrl: string;
+  /** Bearer token for runners that require auth (sent as header + ?token= on the event WS). */
+  runnerToken?: string;
 }
 
 export const DEFAULT_SERVER_EXEC_SETTINGS: ServerExecSettings = {
@@ -58,6 +68,7 @@ export interface ExecutionEvent {
   payload_json?: string;
   duration_ms?: number;
   message?: string;
+  items?: [string, string][];
 }
 
 /** Mirrors `yaak_database::generate_prefixed_id("rs")`. */
@@ -173,6 +184,8 @@ export function executionEventDetail(event: ExecutionEvent): string {
       }
       return `${len} bytes`;
     }
+    case "trailers":
+      return `${(event.items ?? []).length} trailers`;
     case "completed":
       return `${event.duration_ms ?? 0} ms`;
     case "failed":
@@ -412,15 +425,8 @@ export function computeInheritedHeaders(
  * HttpResponse. Throws on transport or runner errors (surfaced as a toast by
  * the send mutation).
  */
-export async function executeRemoteHttpRequest({
-  request,
-  runnerUrl,
-  environmentId,
-}: {
-  request: HttpRequest;
-  runnerUrl: string;
-  environmentId: string | null;
-}): Promise<HttpResponse> {
+/** Validates and normalizes the runner base URL (trailing slash stripped). */
+function parseRunnerBase(runnerUrl: string): URL {
   const base = runnerUrl.trim().replace(/\/+$/, "");
   const parsedRunner = safeParseUrl(base);
   if (parsedRunner == null) {
@@ -429,6 +435,53 @@ export async function executeRemoteHttpRequest({
   if (parsedRunner.protocol !== "http:" && parsedRunner.protocol !== "https:") {
     throw new Error("Runner-URL muss mit http:// oder https:// beginnen");
   }
+  return parsedRunner;
+}
+
+/** Opens the runner's event WebSocket and collects frames until it closes (after the terminal event). */
+async function drainExecutionEvents(
+  base: URL,
+  executionId: string,
+  runnerToken: string | undefined,
+): Promise<ExecutionEvent[]> {
+  const wsUrl = new URL(`/execute/${executionId}/events`, base);
+  wsUrl.protocol = base.protocol === "https:" ? "wss:" : "ws:";
+  // The desktop client's WebSocket cannot set headers, so auth rides on the query param.
+  if (runnerToken) wsUrl.searchParams.set("token", runnerToken);
+  return new Promise<ExecutionEvent[]>((resolve, reject) => {
+    const ws = new WebSocket(wsUrl.toString());
+    const collected: ExecutionEvent[] = [];
+    ws.onmessage = (m) => {
+      try {
+        collected.push(JSON.parse(m.data as string) as ExecutionEvent);
+      } catch {
+        // Skip malformed frames; the terminal close still resolves
+      }
+    };
+    ws.onclose = () => resolve(ensureTerminalEvent(collected));
+    ws.onerror = () => {
+      try {
+        ws.close();
+      } catch {
+        // Already closing
+      }
+      reject(new Error("Failed to stream events from the runner"));
+    };
+  });
+}
+
+export async function executeRemoteHttpRequest({
+  request,
+  runnerUrl,
+  runnerToken,
+  environmentId,
+}: {
+  request: HttpRequest;
+  runnerUrl: string;
+  runnerToken?: string;
+  environmentId: string | null;
+}): Promise<HttpResponse> {
+  const base = parseRunnerBase(runnerUrl);
   const workspaceId = request.workspaceId;
   const render = (template: string) =>
     renderTemplate({ template, workspaceId, environmentId, purpose: "send", ignoreError: false });
@@ -485,41 +538,19 @@ export async function executeRemoteHttpRequest({
   // Kick off the execution
   const res = await fetch(`${base}/execute`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...(runnerToken ? { Authorization: `Bearer ${runnerToken}` } : {}),
+    },
     body: JSON.stringify({ Http: spec }),
   });
   if (!res.ok) {
     const text = await res.text().catch(() => "");
-    if (res.status === 422) {
-      // Defensive: the runner executes gRPC (B2 server-side), but the client does
-      // not send gRPC remotely yet — this branch should be unreachable today.
-      throw new Error(`Running gRPC on the server is not supported yet: ${text}`);
-    }
     throw new Error(`Runner rejected the execution (${res.status}): ${text || res.statusText}`);
   }
   const { executionId } = (await res.json()) as { executionId: string };
 
-  // Stream events until the runner closes the socket (after the terminal event)
-  const events = await new Promise<ExecutionEvent[]>((resolve, reject) => {
-    const ws = new WebSocket(`${base.replace(/^http/i, "ws")}/execute/${executionId}/events`);
-    const collected: ExecutionEvent[] = [];
-    ws.onmessage = (m) => {
-      try {
-        collected.push(JSON.parse(m.data as string) as ExecutionEvent);
-      } catch {
-        // Skip malformed frames; the terminal close still resolves
-      }
-    };
-    ws.onclose = () => resolve(ensureTerminalEvent(collected));
-    ws.onerror = () => {
-      try {
-        ws.close();
-      } catch {
-        // Already closing
-      }
-      reject(new Error("Failed to stream events from the runner"));
-    };
-  });
+  const events = await drainExecutionEvents(base, executionId, runnerToken);
 
   const response = executionEventsToHttpResponse(events, {
     responseId: generateResponseId(),
@@ -561,6 +592,284 @@ export async function executeRemoteHttpRequest({
   }));
 
   return response;
+}
+
+// ---------------------------------------------------------------------------
+// gRPC: spec building (mirrors execution_core::GrpcRequestSpec)
+// ---------------------------------------------------------------------------
+
+/** Wire shape of `{"Grpc": ...}` on POST /execute — mirrors execution_core::GrpcRequestSpec. */
+export interface GrpcRequestSpec {
+  endpoint: string;
+  service: string;
+  method: string;
+  metadata: [string, string][];
+  message_json: string | null;
+  deadline_ms: number | null;
+}
+
+/**
+ * Builds the remote gRPC spec from already-rendered request fields. An empty
+ * message becomes null so the runner defaults to `{}`; GrpcRequest has no
+ * timeout setting, so deadline_ms stays unset (runner default applies).
+ */
+export function buildGrpcRequestSpec(input: {
+  endpoint: string;
+  service: string;
+  method: string;
+  metadata: [string, string][];
+  message: string;
+  deadlineMs?: number | null;
+}): GrpcRequestSpec {
+  return {
+    endpoint: input.endpoint,
+    service: input.service,
+    method: input.method,
+    metadata: input.metadata,
+    message_json: input.message !== "" ? input.message : null,
+    deadline_ms: input.deadlineMs ?? null,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// gRPC: pure mapping: events → GrpcConnection + GrpcEvents
+// ---------------------------------------------------------------------------
+
+export interface GrpcModelsSeed {
+  connectionId: string;
+  workspaceId: string;
+  requestId: string;
+  url: string;
+  service: string;
+  method: string;
+  /** RFC3339 without timezone suffix (NaiveDateTime shape) */
+  now: string;
+}
+
+/** Mirrors the local gRPC event semantics (tonic Code::Ok / Code::Unknown). */
+const GRPC_STATUS_OK = 0;
+const GRPC_STATUS_UNKNOWN = 2;
+
+type NewGrpcEvent = Omit<
+  GrpcEvent,
+  "model" | "id" | "createdAt" | "updatedAt" | "workspaceId" | "requestId" | "connectionId"
+>;
+
+function toMap(pairs: [string, string][] | undefined): Record<string, string> {
+  return Object.fromEntries(pairs ?? []);
+}
+
+/** payload_json is a JSON-encoded string; undecodable chunks pass through lossy. */
+function decodePayloadJson(payload_json: string | undefined): string {
+  if (typeof payload_json !== "string") return "";
+  try {
+    return JSON.parse(payload_json) as string;
+  } catch {
+    return payload_json;
+  }
+}
+
+/**
+ * Maps the runner's ExecutionEvents into a closed GrpcConnection plus its
+ * GrpcEvents, shaped like the local engine writes them so the existing gRPC
+ * response pane renders both paths identically.
+ */
+export function executionEventsToGrpcModels(
+  events: ExecutionEvent[],
+  seed: GrpcModelsSeed,
+): { connection: GrpcConnection; events: GrpcEvent[] } {
+  const failed = events.find((e) => e.kind === "failed");
+  const completed = events.find((e) => e.kind === "completed");
+  const trailers = events.filter((e) => e.kind === "trailers").at(-1)?.items ?? [];
+  const trailersMap = toMap(trailers);
+
+  const out: GrpcEvent[] = [];
+  // Per-event createdAt from the runner's timestamp: ties (e.g. all seed.now)
+  // make the DB's order_by created_at load order undefined after a reload.
+  const naiveFromMs = (ts: number) => new Date(ts).toISOString().replace(/Z$/, "");
+  const mk = (e: ExecutionEvent | undefined, partial: NewGrpcEvent): GrpcEvent => ({
+    model: "grpc_event",
+    id: `ge_${generateId()}`,
+    createdAt: e ? naiveFromMs(e.timestamp_ms) : seed.now,
+    updatedAt: e ? naiveFromMs(e.timestamp_ms) : seed.now,
+    workspaceId: seed.workspaceId,
+    requestId: seed.requestId,
+    connectionId: seed.connectionId,
+    ...partial,
+  });
+
+  for (const e of events) {
+    if (e.kind === "request_headers") {
+      out.push(
+        mk(e, {
+          eventType: "connection_start",
+          content: `Connecting to ${seed.url}`,
+          error: null,
+          metadata: toMap(e.headers),
+          status: null,
+        }),
+      );
+    } else if (e.kind === "request_message") {
+      out.push(
+        mk(e, {
+          eventType: "client_message",
+          content: decodePayloadJson(e.payload_json),
+          error: null,
+          metadata: {},
+          status: null,
+        }),
+      );
+    } else if (e.kind === "response_headers") {
+      out.push(
+        mk(e, {
+          eventType: "info",
+          content: "Received response",
+          error: null,
+          metadata: toMap(e.headers),
+          status: null,
+        }),
+      );
+    } else if (e.kind === "response_message") {
+      out.push(
+        mk(e, {
+          eventType: "server_message",
+          content: decodePayloadJson(e.payload_json),
+          error: null,
+          metadata: {},
+          status: null,
+        }),
+      );
+    }
+  }
+  if (failed != null) {
+    out.push(
+      mk(failed, {
+        eventType: "connection_end",
+        content: "Request failed",
+        error: failed.message ?? null,
+        metadata: trailersMap,
+        status: GRPC_STATUS_UNKNOWN,
+      }),
+    );
+  } else {
+    out.push(
+      mk(completed ?? events[events.length - 1], {
+        eventType: "connection_end",
+        content: "Connection complete",
+        error: null,
+        metadata: trailersMap,
+        status: GRPC_STATUS_OK,
+      }),
+    );
+  }
+
+  const connection: GrpcConnection = {
+    model: "grpc_connection",
+    id: seed.connectionId,
+    createdAt: seed.now,
+    updatedAt: seed.now,
+    workspaceId: seed.workspaceId,
+    requestId: seed.requestId,
+    elapsed: completed?.duration_ms ?? 0,
+    error: failed?.message ?? null,
+    method: seed.method,
+    service: seed.service,
+    status: failed != null ? GRPC_STATUS_UNKNOWN : GRPC_STATUS_OK,
+    state: "closed",
+    trailers: trailersMap,
+    url: seed.url,
+  };
+  return { connection, events: out };
+}
+
+// ---------------------------------------------------------------------------
+// gRPC executor
+// ---------------------------------------------------------------------------
+
+/**
+ * Sends a gRPC request through the remote runner and persists a
+ * GrpcConnection + GrpcEvents (the local engine's response shape). Throws on
+ * transport or runner errors (surfaced as a banner by the go mutation).
+ * shortcut: reflection only (no proto files are uploaded) and auth plugins /
+ * cookie jars are not applied remotely — upgrade with B3.
+ */
+export async function executeRemoteGrpcRequest({
+  request,
+  runnerUrl,
+  runnerToken,
+  environmentId,
+}: {
+  request: GrpcRequest;
+  runnerUrl: string;
+  runnerToken?: string;
+  environmentId: string | null;
+}): Promise<void> {
+  const base = parseRunnerBase(runnerUrl);
+  const workspaceId = request.workspaceId;
+  const render = (template: string) =>
+    renderTemplate({ template, workspaceId, environmentId, purpose: "send", ignoreError: false });
+
+  const inherited = computeInheritedHeaders(
+    [...jotaiStore.get(foldersAtom), ...jotaiStore.get(workspacesAtom)],
+    request,
+  );
+  const metadata: [string, string][] = await Promise.all(
+    [...inherited, ...request.metadata]
+      .filter((h) => h.enabled !== false && h.name.trim() !== "")
+      .map(async (h) => [await render(h.name), await render(h.value)] as [string, string]),
+  );
+
+  const spec = buildGrpcRequestSpec({
+    endpoint: await render(request.url),
+    service: await render(request.service ?? ""),
+    method: await render(request.method ?? ""),
+    metadata,
+    message: (await render(request.message)).trim(),
+  });
+
+  const res = await fetch(`${base}/execute`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(runnerToken ? { Authorization: `Bearer ${runnerToken}` } : {}),
+    },
+    body: JSON.stringify({ Grpc: spec }),
+  });
+  if (!res.ok) {
+    const text = await res.text().catch(() => "");
+    throw new Error(`Runner rejected the execution (${res.status}): ${text || res.statusText}`);
+  }
+  const { executionId } = (await res.json()) as { executionId: string };
+
+  const events = await drainExecutionEvents(base, executionId, runnerToken);
+
+  const { connection, events: grpcEvents } = executionEventsToGrpcModels(events, {
+    connectionId: `gc_${generateId()}`,
+    workspaceId,
+    requestId: request.id,
+    url: spec.endpoint,
+    service: spec.service,
+    method: spec.method,
+    now: nowNaive(),
+  });
+
+  await createWorkspaceModel<GrpcConnection>(
+    connection as Partial<GrpcConnection> & Pick<GrpcConnection, "model" | "workspaceId">,
+  );
+  for (const e of grpcEvents) {
+    await createWorkspaceModel<GrpcEvent>(
+      e as Partial<GrpcEvent> & Pick<GrpcEvent, "model" | "workspaceId">,
+    );
+  }
+  // Apply locally right away so the response pane renders without waiting for
+  // the async model echo (the echo re-applying later is a no-op).
+  mergeModelsInStore("grpc_connection", [connection]);
+  mergeModelsInStore("grpc_event", grpcEvents);
+
+  jotaiStore.set(serverExecutionEventsAtom, (prev) => ({
+    ...prev,
+    [connection.id]: events,
+  }));
 }
 
 /** Terminal event kinds on the wire (snake_case). */

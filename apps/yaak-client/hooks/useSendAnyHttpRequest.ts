@@ -25,6 +25,7 @@ async function sendAnyHttpRequestById(id: string | null): Promise<HttpResponse |
     return executeRemoteHttpRequest({
       request,
       runnerUrl: settings.runnerUrl,
+      runnerToken: settings.runnerToken,
       environmentId: getActiveEnvironment()?.id ?? null,
     });
   }

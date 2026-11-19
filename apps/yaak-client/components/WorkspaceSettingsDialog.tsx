@@ -145,14 +145,14 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
             <div className="space-y-3">
               <Checkbox
                 size="md"
-                title="Run HTTP requests on server"
-                help="Send via the pharago runner instead of this machine. Authentication plugins and cookie jars are not applied remotely yet."
+                title="Run requests on server"
+                help="Send HTTP and gRPC requests via the pharago runner instead of this machine. Authentication plugins and cookie jars are not applied remotely yet."
                 checked={serverExec.runOnServer === true}
                 onChange={(runOnServer) =>
                   fireAndForget(
                     setServerExecutionSettings(workspaceId, {
+                      ...serverExec,
                       runOnServer,
-                      runnerUrl: serverExec.runnerUrl,
                     }),
                   )
                 }
@@ -164,8 +164,23 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
                 onChange={(runnerUrl) =>
                   fireAndForget(
                     setServerExecutionSettings(workspaceId, {
-                      runOnServer: serverExec.runOnServer === true,
+                      ...serverExec,
                       runnerUrl,
+                    }),
+                  )
+                }
+              />
+              <PlainInput
+                label="Runner token"
+                help="Optional — only if the runner requires authentication"
+                placeholder="s3cretToken"
+                type="password"
+                defaultValue={serverExec.runnerToken ?? ""}
+                onChange={(runnerToken) =>
+                  fireAndForget(
+                    setServerExecutionSettings(workspaceId, {
+                      ...serverExec,
+                      runnerToken,
                     }),
                   )
                 }
