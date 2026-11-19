@@ -6,6 +6,10 @@ publish = false
 description = "pharago remote execution runner: executes requests with the yaak engines and streams execution events"
 
 [[bin]]
+name = "pharago-test-grpc"
+path = "src/bin/test_grpc.rs"
+
+[[bin]]
 name = "pharago-server"
 path = "src/main.rs"
 
@@ -17,13 +21,17 @@ axum = { version = "0.7", features = ["ws"] }
 bytes = "1"
 env_logger = "0.11"
 execution-core = { path = "../../crates/execution-core" }
+http = "1"
 log = { workspace = true }
 pharago-auth = { path = "../pharago-auth" }
 reqwest = { workspace = true, features = ["json"] }
 serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "net"] }
-tonic = { version = "0.14.6", default-features = false, features = ["transport"] }
+tokio-stream = "0.1"
+tonic = "0.14.6"
+tonic-reflection = "0.14.6"
+tower-service = "0.3"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 yaak-grpc = { path = "../../crates/yaak-grpc" }

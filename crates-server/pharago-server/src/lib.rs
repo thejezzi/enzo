@@ -31,6 +31,7 @@ use yaak_grpc::KeyAndValueRef::{Ascii, Binary};
 use yaak_grpc::manager::GrpcHandle;
 
 pub mod auth;
+pub mod test_grpc;
 
 pub use auth::{AuthConfig, AuthDbSource, router_with_auth};
 
