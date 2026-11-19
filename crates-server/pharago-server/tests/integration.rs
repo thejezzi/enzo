@@ -102,9 +102,7 @@ async fn http_execution_streams_ordered_events() {
     assert_eq!(events[2]["status"], 200);
     let resp_headers = events[2]["headers"].as_array().expect("response_headers carries headers");
     assert!(
-        resp_headers
-            .iter()
-            .any(|h| h[0] == "x-pharago-echo" && h[1] == "custom-value-1"),
+        resp_headers.iter().any(|h| h[0] == "x-pharago-echo" && h[1] == "custom-value-1"),
         "custom response header flows through: {resp_headers:?}"
     );
     assert!(

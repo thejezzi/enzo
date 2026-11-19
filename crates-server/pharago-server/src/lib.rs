@@ -308,7 +308,9 @@ fn metadata_to_items(metadata: yaak_grpc::MetadataMap) -> Vec<(String, String)> 
 /// Executes an HTTP request with yaak-http and returns (status, JSON-encoded
 /// response body). shortcut: binary bodies are lossy-UTF8 JSON-encoded —
 /// upgrade when the client needs binary fidelity.
-async fn execute_http(spec: &HttpRequestSpec) -> Result<(u16, Vec<(String, String)>, String), String> {
+async fn execute_http(
+    spec: &HttpRequestSpec,
+) -> Result<(u16, Vec<(String, String)>, String), String> {
     use yaak_http::sender::{HttpSender, ReqwestSender};
     use yaak_http::types::{SendableBody, SendableHttpRequest};
 
