@@ -20,12 +20,10 @@ async fn spawn_app(app: axum::Router) -> (String, tokio::task::JoinHandle<()>) {
 #[tokio::test]
 async fn http_execution_streams_ordered_events() {
     // Target server the runner will execute against
-    let (target_url, target_task) = spawn_app(
-        axum::Router::new().route(
-            "/hello",
-            axum::routing::post(|| async { Json(serde_json::json!({ "hello": "world" })) }),
-        ),
-    )
+    let (target_url, target_task) = spawn_app(axum::Router::new().route(
+        "/hello",
+        axum::routing::post(|| async { Json(serde_json::json!({ "hello": "world" })) }),
+    ))
     .await;
 
     // The runner
@@ -39,17 +37,10 @@ async fn http_execution_streams_ordered_events() {
         headers: vec![("content-type".into(), "application/json".into())],
         body: Some(r#"{"ping":1}"#.into()),
     });
-    let resp = client
-        .post(format!("{runner_url}/execute"))
-        .json(&req)
-        .send()
-        .await
-        .unwrap();
+    let resp = client.post(format!("{runner_url}/execute")).json(&req).send().await.unwrap();
     assert_eq!(resp.status(), 200);
-    let execution_id = resp.json::<Value>().await.unwrap()["executionId"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let execution_id =
+        resp.json::<Value>().await.unwrap()["executionId"].as_str().unwrap().to_string();
 
     // Subscribe to the event stream
     let (ws, _resp) = tokio_tungstenite::connect_async(format!(
@@ -87,13 +78,16 @@ async fn http_execution_streams_ordered_events() {
         }
     }
 
-    let kinds: Vec<&str> = events
-        .iter()
-        .map(|e| e["kind"].as_str().unwrap())
-        .collect();
+    let kinds: Vec<&str> = events.iter().map(|e| e["kind"].as_str().unwrap()).collect();
     assert_eq!(
         kinds,
-        vec!["started", "request_headers", "response_headers", "response_message", "completed"],
+        vec![
+            "started",
+            "request_headers",
+            "response_headers",
+            "response_message",
+            "completed"
+        ],
         "event order: {events:?}"
     );
     assert_eq!(events[0]["kind"], "started");
@@ -105,8 +99,7 @@ async fn http_execution_streams_ordered_events() {
         events[3]
     );
     assert_eq!(
-        events[3]["payload_json"],
-        r#""{\"hello\":\"world\"}""#,
+        events[3]["payload_json"], r#""{\"hello\":\"world\"}""#,
         "payload_json is the JSON-encoded body string"
     );
     assert!(events[4]["duration_ms"].as_u64().is_some());
@@ -132,10 +125,12 @@ async fn http_execution_streams_ordered_events() {
             .unwrap();
         match msg {
             tokio_tungstenite::tungstenite::Message::Text(text) => {
-                replayed.push(serde_json::from_str::<Value>(&text).unwrap()["kind"]
-                    .as_str()
-                    .unwrap()
-                    .to_string());
+                replayed.push(
+                    serde_json::from_str::<Value>(&text).unwrap()["kind"]
+                        .as_str()
+                        .unwrap()
+                        .to_string(),
+                );
             }
             tokio_tungstenite::tungstenite::Message::Close(_) => break,
             _ => {}
@@ -143,7 +138,13 @@ async fn http_execution_streams_ordered_events() {
     }
     assert_eq!(
         replayed,
-        vec!["started", "request_headers", "response_headers", "response_message", "completed"],
+        vec![
+            "started",
+            "request_headers",
+            "response_headers",
+            "response_message",
+            "completed"
+        ],
         "replay after terminal: {replayed:?}"
     );
 
@@ -185,11 +186,8 @@ async fn unknown_execution_id_fails_on_ws() {
     .await
     .unwrap();
     let (_, mut read) = ws.split();
-    let msg = tokio::time::timeout(Duration::from_secs(5), read.next())
-        .await
-        .unwrap()
-        .unwrap()
-        .unwrap();
+    let msg =
+        tokio::time::timeout(Duration::from_secs(5), read.next()).await.unwrap().unwrap().unwrap();
     let text = match msg {
         tokio_tungstenite::tungstenite::Message::Text(t) => t,
         other => panic!("expected text, got {other:?}"),
@@ -219,10 +217,8 @@ async fn failed_targets_produce_failed_event() {
         .send()
         .await
         .unwrap();
-    let execution_id = resp.json::<Value>().await.unwrap()["executionId"]
-        .as_str()
-        .unwrap()
-        .to_string();
+    let execution_id =
+        resp.json::<Value>().await.unwrap()["executionId"].as_str().unwrap().to_string();
 
     let (ws, _) = tokio_tungstenite::connect_async(format!(
         "{}/execute/{execution_id}/events",
