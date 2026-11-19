@@ -111,8 +111,10 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
     );
     // Tell the runner to drop the session, but don't block sign-out on it
     if (runnerToken) {
+      // Same normalization as parseRunnerBase (lib/serverExecution.ts): strip trailing slashes
+      const base = runnerUrl.trim().replace(/\/+$/, "");
       fireAndForget(
-        fetch(`${runnerUrl}/auth/logout`, {
+        fetch(`${base}/auth/logout`, {
           method: "POST",
           headers: { Authorization: `Bearer ${runnerToken}` },
         }).catch(() => {}),
