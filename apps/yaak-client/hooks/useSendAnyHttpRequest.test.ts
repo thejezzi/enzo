@@ -10,16 +10,25 @@ const mocks = vi.hoisted(() => ({
   showConfirm: vi.fn<() => Promise<boolean>>(),
   flushAllModelWrites: vi.fn(),
   rpc: vi.fn(),
+  getModel: vi.fn<() => unknown>(() => null),
+  getServerExecutionSettings: vi.fn<() => null>(() => null),
 }));
 
 vi.mock("@yaakapp-internal/platform", () => ({ platform: mocks.platform }));
-vi.mock("@yaakapp-internal/models", () => ({ flushAllModelWrites: mocks.flushAllModelWrites }));
+vi.mock("@yaakapp-internal/models", () => ({
+  flushAllModelWrites: mocks.flushAllModelWrites,
+  getModel: mocks.getModel,
+}));
 vi.mock("../lib/confirm", () => ({ showConfirm: mocks.showConfirm }));
 vi.mock("../lib/appInfo", () => ({ appInfo: { identifier: "app.yaak.web" } }));
+vi.mock("../lib/defaultHeaders", () => ({ defaultHeaders: [] }));
 vi.mock("../lib/rpc", () => ({ rpc: mocks.rpc }));
 vi.mock("../lib/toast", () => ({ showToast: vi.fn() }));
 vi.mock("./useActiveCookieJar", () => ({ getActiveCookieJar: () => ({ id: "cj_test" }) }));
 vi.mock("./useActiveEnvironment", () => ({ getActiveEnvironment: () => ({ id: "ev_test" }) }));
+vi.mock("./useServerExecutionSettings", () => ({
+  getServerExecutionSettings: mocks.getServerExecutionSettings,
+}));
 
 async function sender() {
   return (await import("./useSendAnyHttpRequest")).sendAnyHttpRequest;
