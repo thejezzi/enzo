@@ -684,11 +684,14 @@ export function executionEventsToGrpcModels(
   const trailersMap = toMap(trailers);
 
   const out: GrpcEvent[] = [];
-  const mk = (partial: NewGrpcEvent): GrpcEvent => ({
+  // Per-event createdAt from the runner's timestamp: ties (e.g. all seed.now)
+  // make the DB's order_by created_at load order undefined after a reload.
+  const naiveFromMs = (ts: number) => new Date(ts).toISOString().replace(/Z$/, "");
+  const mk = (e: ExecutionEvent | undefined, partial: NewGrpcEvent): GrpcEvent => ({
     model: "grpc_event",
     id: `ge_${generateId()}`,
-    createdAt: seed.now,
-    updatedAt: seed.now,
+    createdAt: e ? naiveFromMs(e.timestamp_ms) : seed.now,
+    updatedAt: e ? naiveFromMs(e.timestamp_ms) : seed.now,
     workspaceId: seed.workspaceId,
     requestId: seed.requestId,
     connectionId: seed.connectionId,
@@ -698,9 +701,9 @@ export function executionEventsToGrpcModels(
   for (const e of events) {
     if (e.kind === "request_headers") {
       out.push(
-        mk({
-          eventType: "info",
-          content: "Request metadata",
+        mk(e, {
+          eventType: "connection_start",
+          content: `Connecting to ${seed.url}`,
           error: null,
           metadata: toMap(e.headers),
           status: null,
@@ -708,7 +711,7 @@ export function executionEventsToGrpcModels(
       );
     } else if (e.kind === "request_message") {
       out.push(
-        mk({
+        mk(e, {
           eventType: "client_message",
           content: decodePayloadJson(e.payload_json),
           error: null,
@@ -718,7 +721,7 @@ export function executionEventsToGrpcModels(
       );
     } else if (e.kind === "response_headers") {
       out.push(
-        mk({
+        mk(e, {
           eventType: "info",
           content: "Received response",
           error: null,
@@ -728,7 +731,7 @@ export function executionEventsToGrpcModels(
       );
     } else if (e.kind === "response_message") {
       out.push(
-        mk({
+        mk(e, {
           eventType: "server_message",
           content: decodePayloadJson(e.payload_json),
           error: null,
@@ -740,7 +743,7 @@ export function executionEventsToGrpcModels(
   }
   if (failed != null) {
     out.push(
-      mk({
+      mk(failed, {
         eventType: "connection_end",
         content: "Request failed",
         error: failed.message ?? null,
@@ -750,7 +753,7 @@ export function executionEventsToGrpcModels(
     );
   } else {
     out.push(
-      mk({
+      mk(completed ?? events[events.length - 1], {
         eventType: "connection_end",
         content: "Connection complete",
         error: null,

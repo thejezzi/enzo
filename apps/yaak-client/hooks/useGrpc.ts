@@ -29,6 +29,7 @@ export function useGrpc(
       if (req != null) {
         const settings = getServerExecutionSettings(req.workspaceId);
         if (settings.runOnServer) {
+          await flushAllModelWrites(); // Same guarantee as the local path
           return executeRemoteGrpcRequest({
             request: req,
             runnerUrl: settings.runnerUrl,

@@ -108,7 +108,19 @@ describe("executionEventsToGrpcModels", () => {
     });
 
     const types = grpcEvents.map((e) => e.eventType);
-    expect(types).toEqual(["info", "client_message", "info", "server_message", "connection_end"]);
+    expect(types).toEqual([
+      "connection_start",
+      "client_message",
+      "info",
+      "server_message",
+      "connection_end",
+    ]);
+    // connection_start mirrors the local engine (lib.rs): request metadata + "Connecting to <url>"
+    expect(grpcEvents[0]).toMatchObject({
+      eventType: "connection_start",
+      content: "Connecting to localhost:50051",
+      metadata: { "x-test": "1" },
+    });
     expect(grpcEvents[1]).toMatchObject({ content: '{"name":"Ada"}', status: null });
     expect(grpcEvents[3]).toMatchObject({ content: '{"reply":"hi"}' });
     // connection_end mirrors the local engine: OK status, trailers as metadata
@@ -158,5 +170,22 @@ describe("executionEventsToGrpcModels", () => {
     expect(end.error).toBe("gRPC error 14: connection refused");
     expect(end.status).toBe(2);
     expect(end.content).toBe("Request failed");
+  });
+
+  test("derives per-event createdAt from timestamp_ms so reload order is stable", () => {
+    const events = [
+      ev({ seq: 1, kind: "request_headers", headers: [] }),
+      ev({ seq: 2, kind: "request_message", payload_json: JSON.stringify("{}") }),
+      ev({ seq: 3, kind: "completed", duration_ms: 1 }),
+    ];
+
+    const { connection, events: grpcEvents } = executionEventsToGrpcModels(events, SEED);
+    const createdAts = grpcEvents.map((e) => e.createdAt);
+    expect(createdAts).toEqual([...createdAts].sort());
+    // Ascending timestamp_ms maps to ascending NaiveDateTime strings, not seed.now
+    expect(new Set(createdAts).size).toBe(3);
+    expect(createdAts[0]).toBe("1970-01-01T00:00:00.010");
+    // The connection itself keeps the seed timestamp
+    expect(connection.createdAt).toBe(SEED.now);
   });
 });
