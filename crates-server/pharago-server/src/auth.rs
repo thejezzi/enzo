@@ -13,7 +13,7 @@
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Extension, Path, Query, Request, State};
-use axum::http::{header, StatusCode};
+use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router};
@@ -267,10 +267,7 @@ pub struct LoginQuery {
 /// GET /auth/login?redirect_uri=... — starts a login attempt; the caller sends
 /// the user's browser to `authorize_url` and later receives the code at
 /// `redirect_uri` (which the callback must match exactly).
-pub async fn login(
-    Extension(auth): Extension<AuthState>,
-    Query(q): Query<LoginQuery>,
-) -> Response {
+pub async fn login(Extension(auth): Extension<AuthState>, Query(q): Query<LoginQuery>) -> Response {
     let Some(oidc) = &auth.0.oidc else {
         return err(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -286,12 +283,7 @@ pub async fn login(
     };
     auth.0.pending.lock().unwrap().insert(
         state.clone(),
-        PendingLogin {
-            nonce,
-            verifier,
-            redirect_uri: q.redirect_uri,
-            created_at: now_secs(),
-        },
+        PendingLogin { nonce, verifier, redirect_uri: q.redirect_uri, created_at: now_secs() },
     );
     Json(json!({ "authorize_url": authorize_url, "state": state })).into_response()
 }
@@ -693,21 +685,15 @@ pub async fn router_with_auth(auth_cfg: AuthConfig) -> Router {
             .route("/users/:id", axum::routing::patch(update_user).delete(delete_user))
             .route("/workspaces", axum::routing::get(list_workspaces).post(create_workspace))
             .route("/workspaces/:id/members", axum::routing::get(list_members).post(add_member))
-            .route(
-                "/workspaces/:id/members/:user_id",
-                axum::routing::delete(remove_member),
-            )
+            .route("/workspaces/:id/members/:user_id", axum::routing::delete(remove_member))
             .route(
                 "/execute",
-                axum::routing::post(crate::execute).route_layer(axum::middleware::from_fn(
-                    require_execute_role,
-                )),
+                axum::routing::post(crate::execute)
+                    .route_layer(axum::middleware::from_fn(require_execute_role)),
             )
             .route("/execute/:id/events", axum::routing::get(crate::events_ws))
             .layer(axum::middleware::from_fn_with_state(auth.clone(), require_session));
-        protected
-            .merge(public)
-            .layer(Extension(auth.clone()))
+        protected.merge(public).layer(Extension(auth.clone()))
     } else {
         Router::new()
             .route("/execute", axum::routing::post(crate::execute))

@@ -25,7 +25,9 @@ async fn spawn_app(app: Router) -> String {
 /// at a fresh test provider. Returns (base_url, admin_token, provider).
 async fn spawn_authed_app() -> (String, String, TestProvider) {
     let db = AuthDb::open_in_memory().unwrap();
-    let admin = db.upsert_user_by_sub("admin-sub", Some("admin@example.local"), None, Role::Runner).unwrap();
+    let admin = db
+        .upsert_user_by_sub("admin-sub", Some("admin@example.local"), None, Role::Runner)
+        .unwrap();
     db.set_user_role(&admin.id, Role::Admin).unwrap();
     let (admin_token, _) = create_session(&db, &admin.id, 3600).unwrap();
 
@@ -68,12 +70,8 @@ async fn login_test_user(base: &str, provider: &TestProvider) -> (String, Value)
     assert_eq!(resp.status(), 302);
     let location = resp.headers()["location"].to_str().unwrap();
     let url = Url::parse(location).unwrap();
-    let get = |k: &str| {
-        url.query_pairs()
-            .find(|(key, _)| key == k)
-            .map(|(_, v)| v.to_string())
-            .unwrap()
-    };
+    let get =
+        |k: &str| url.query_pairs().find(|(key, _)| key == k).map(|(_, v)| v.to_string()).unwrap();
     assert_eq!(get("state"), state);
     let (code, state) = (get("code"), get("state"));
 
@@ -176,11 +174,8 @@ async fn bad_state_and_code_replay_are_rejected() {
     let http = http_no_redirect();
 
     // Unknown state.
-    let resp = http
-        .get(format!("{base}/auth/callback?code=x&state=does-not-exist"))
-        .send()
-        .await
-        .unwrap();
+    let resp =
+        http.get(format!("{base}/auth/callback?code=x&state=does-not-exist")).send().await.unwrap();
     assert_eq!(resp.status(), 400);
 
     // Start a real login, get a code, then exchange it twice.
@@ -196,25 +191,15 @@ async fn bad_state_and_code_replay_are_rejected() {
     let resp = http.get(login["authorize_url"].as_str().unwrap()).send().await.unwrap();
     let location = resp.headers()["location"].to_str().unwrap();
     let url = Url::parse(location).unwrap();
-    let code = url
-        .query_pairs()
-        .find(|(k, _)| k == "code")
-        .map(|(_, v)| v.to_string())
-        .unwrap();
+    let code = url.query_pairs().find(|(k, _)| k == "code").map(|(_, v)| v.to_string()).unwrap();
 
-    let first = http
-        .get(format!("{base}/auth/callback?code={code}&state={state}"))
-        .send()
-        .await
-        .unwrap();
+    let first =
+        http.get(format!("{base}/auth/callback?code={code}&state={state}")).send().await.unwrap();
     assert_eq!(first.status(), 200);
 
     // State is single-use: the exact same callback again must fail.
-    let replay = http
-        .get(format!("{base}/auth/callback?code={code}&state={state}"))
-        .send()
-        .await
-        .unwrap();
+    let replay =
+        http.get(format!("{base}/auth/callback?code={code}&state={state}")).send().await.unwrap();
     assert_eq!(replay.status(), 400, "state/code replay must be rejected");
 }
 
@@ -271,7 +256,10 @@ async fn non_admin_cannot_manage_users_but_admin_can() {
         ("DELETE", format!("/users/{}", victim.id)),
     ] {
         let resp = client
-            .request(reqwest::Method::from_bytes(method.as_bytes()).unwrap(), format!("{base}{path}"))
+            .request(
+                reqwest::Method::from_bytes(method.as_bytes()).unwrap(),
+                format!("{base}{path}"),
+            )
             .header("Authorization", bearer(&runner_token))
             .json(&serde_json::json!({ "role": "admin" }))
             .send()
@@ -525,10 +513,7 @@ async fn workspace_lifecycle_and_member_guards() {
 
 #[tokio::test]
 async fn disabled_auth_leaves_everything_open() {
-    let base = spawn_app(
-        pharago_server::router_with_auth(AuthConfig::disabled()).await,
-    )
-    .await;
+    let base = spawn_app(pharago_server::router_with_auth(AuthConfig::disabled()).await).await;
     let client = reqwest::Client::new();
 
     let spec = ExecutionRequest::Http(HttpRequestSpec {

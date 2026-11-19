@@ -197,20 +197,13 @@ impl AuthDb {
 
     pub fn get_user_by_email(&self, email: &str) -> Result<Option<User>, AuthError> {
         let conn = self.conn.lock().unwrap();
-        Ok(
-            conn.query_row("SELECT * FROM users WHERE email = ?1", [email], read_user)
-                .optional()?,
-        )
+        Ok(conn.query_row("SELECT * FROM users WHERE email = ?1", [email], read_user).optional()?)
     }
 
     /// Number of users with the system-admin role (for the last-admin guard).
     pub fn count_admins(&self) -> Result<i64, AuthError> {
         let conn = self.conn.lock().unwrap();
-        Ok(conn.query_row(
-            "SELECT COUNT(*) FROM users WHERE role = 'admin'",
-            [],
-            |r| r.get(0),
-        )?)
+        Ok(conn.query_row("SELECT COUNT(*) FROM users WHERE role = 'admin'", [], |r| r.get(0))?)
     }
 
     /// Remove a user; their sessions and memberships cascade (FK ON DELETE
@@ -232,11 +225,9 @@ impl AuthDb {
     pub fn get_workspace(&self, workspace_id: &str) -> Result<Option<Workspace>, AuthError> {
         let conn = self.conn.lock().unwrap();
         Ok(conn
-            .query_row(
-                "SELECT id, name FROM workspaces WHERE id = ?1",
-                [workspace_id],
-                |r| Ok(Workspace { id: r.get(0)?, name: r.get(1)? }),
-            )
+            .query_row("SELECT id, name FROM workspaces WHERE id = ?1", [workspace_id], |r| {
+                Ok(Workspace { id: r.get(0)?, name: r.get(1)? })
+            })
             .optional()?)
     }
 
@@ -271,7 +262,10 @@ impl AuthDb {
         let rows = stmt
             .query_map([workspace_id], |r| {
                 let role: String = r.get("ws_role")?;
-                Ok(UserWithRole { user: read_user(r)?, role: Role::parse(&role).unwrap_or(Role::Viewer) })
+                Ok(UserWithRole {
+                    user: read_user(r)?,
+                    role: Role::parse(&role).unwrap_or(Role::Viewer),
+                })
             })?
             .collect::<Result<Vec<_>, _>>()?;
         Ok(rows)

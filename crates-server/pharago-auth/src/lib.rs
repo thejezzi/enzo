@@ -11,7 +11,7 @@ mod oidc;
 mod pkce;
 mod session;
 
-pub use db::{AuthDb, Role, User, Workspace, WorkspaceWithRole, UserWithRole, run_migrations};
+pub use db::{AuthDb, Role, User, UserWithRole, Workspace, WorkspaceWithRole, run_migrations};
 pub use discovery::{DiscoveryDoc, fetch_discovery};
 pub use error::AuthError;
 pub use idtoken::{Audience, IdClaims, Jwk, JwksCache, TokenExpectations, validate_id_token};

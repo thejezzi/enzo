@@ -10,7 +10,11 @@ async fn main() {
     log::info!(
         "pharago-server listening on http://{} (auth {})",
         listener.local_addr().unwrap(),
-        if std::env::var("PHARAGO_AUTH").map(|v| v == "0").unwrap_or(false) { "disabled" } else { "enabled" }
+        if std::env::var("PHARAGO_AUTH").map(|v| v == "0").unwrap_or(false) {
+            "disabled"
+        } else {
+            "enabled"
+        }
     );
     axum::serve(listener, router().await).await.unwrap();
 }
