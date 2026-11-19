@@ -5,6 +5,7 @@ import { flushAllModelWrites } from "@yaakapp-internal/models";
 import { jotaiStore } from "../lib/jotai";
 import { minPromiseMillis } from "../lib/minPromiseMillis";
 import { rpc } from "../lib/rpc";
+import { getServerExecutionSettings } from "./useServerExecutionSettings";
 import { activeEnvironmentIdAtom, useActiveEnvironment } from "./useActiveEnvironment";
 import { useDebouncedValue } from "@yaakapp-internal/ui";
 
@@ -24,6 +25,10 @@ export function useGrpc(
   const go = useMutation<void, string>({
     mutationKey: ["grpc_go", conn?.id],
     mutationFn: async () => {
+      // The remote runner rejects gRPC with 422; fail fast with a clear message instead
+      if (req != null && getServerExecutionSettings(req.workspaceId).runOnServer) {
+        throw new Error("Running gRPC on the server is not supported yet");
+      }
       await flushAllModelWrites(); // The backend reads the request from the DB
       return rpc<void>("cmd_grpc_go", {
         requestId,

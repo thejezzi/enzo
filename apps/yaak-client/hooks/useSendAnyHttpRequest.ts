@@ -1,7 +1,9 @@
 import type { HttpResponse } from "@yaakapp-internal/models";
-import { flushAllModelWrites } from "@yaakapp-internal/models";
+import { flushAllModelWrites, getModel } from "@yaakapp-internal/models";
 import { confirmWebProxy } from "../lib/confirmWebProxy";
+import { executeRemoteHttpRequest } from "../lib/serverExecution";
 import { rpc } from "../lib/rpc";
+import { getServerExecutionSettings } from "./useServerExecutionSettings";
 import { getActiveCookieJar } from "./useActiveCookieJar";
 import { getActiveEnvironment } from "./useActiveEnvironment";
 import { createFastMutation, useFastMutation } from "./useFastMutation";
@@ -16,6 +18,16 @@ async function sendAnyHttpRequestById(id: string | null): Promise<HttpResponse |
   }
 
   await flushAllModelWrites();
+
+  const request = getModel("http_request", id);
+  const settings = request != null ? getServerExecutionSettings(request.workspaceId) : null;
+  if (request != null && settings?.runOnServer) {
+    return executeRemoteHttpRequest({
+      request,
+      runnerUrl: settings.runnerUrl,
+      environmentId: getActiveEnvironment()?.id ?? null,
+    });
+  }
 
   return rpc("cmd_send_http_request", {
     requestId: id,

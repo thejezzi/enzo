@@ -5,6 +5,7 @@ import {
   CountBadge,
   type EditablePair,
   type ExtraPaneTab,
+  HStack,
   HttpRequestPaneView,
   InlineCode,
   languageFromContentType,
@@ -41,6 +42,7 @@ import { convertRequestBody } from "../lib/requestBodyConversion";
 import { resolvedModelName } from "../lib/resolvedModelName";
 import { showToast } from "../lib/toast";
 import { BinaryFileEditor } from "./BinaryFileEditor";
+import { ServerExecToggle } from "./ServerExecToggle";
 import { ConfirmLargeRequestBody } from "./ConfirmLargeRequestBody";
 import type { GenericCompletionConfig } from "./core/Editor/genericCompletion";
 import { getUrlCompletionConfig } from "./core/Editor/url/completion";
@@ -437,7 +439,12 @@ export function HttpRequestPane({ style, fullHeight, className, activeRequest }:
       isSending={activeResponse != null && activeResponse.state !== "closed"}
       sendHotkeyAction="request.send"
       focusHotkeyAction="url_bar.focus"
-      methodSlot={<RequestMethodDropdown request={activeRequest} className="ml-0.5 h-full!" />}
+      methodSlot={
+        <HStack space={0.5} className="h-full!">
+          <RequestMethodDropdown request={activeRequest} className="ml-0.5 h-full!" />
+          <ServerExecToggle workspaceId={activeRequest.workspaceId} />
+        </HStack>
+      }
       bodyTab={bodyTab}
       renderBody={renderBody}
       onBodyChange={handleBodyChange}
