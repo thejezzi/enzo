@@ -422,6 +422,13 @@ export async function executeRemoteHttpRequest({
   environmentId: string | null;
 }): Promise<HttpResponse> {
   const base = runnerUrl.trim().replace(/\/+$/, "");
+  const parsedRunner = safeParseUrl(base);
+  if (parsedRunner == null) {
+    throw new Error(`Runner-URL ist ungültig: "${base}"`);
+  }
+  if (parsedRunner.protocol !== "http:" && parsedRunner.protocol !== "https:") {
+    throw new Error("Runner-URL muss mit http:// oder https:// beginnen");
+  }
   const workspaceId = request.workspaceId;
   const render = (template: string) =>
     renderTemplate({ template, workspaceId, environmentId, purpose: "send", ignoreError: false });
@@ -484,6 +491,8 @@ export async function executeRemoteHttpRequest({
   if (!res.ok) {
     const text = await res.text().catch(() => "");
     if (res.status === 422) {
+      // Defensive: the runner executes gRPC (B2 server-side), but the client does
+      // not send gRPC remotely yet — this branch should be unreachable today.
       throw new Error(`Running gRPC on the server is not supported yet: ${text}`);
     }
     throw new Error(`Runner rejected the execution (${res.status}): ${text || res.statusText}`);
@@ -501,7 +510,7 @@ export async function executeRemoteHttpRequest({
         // Skip malformed frames; the terminal close still resolves
       }
     };
-    ws.onclose = () => resolve(collected);
+    ws.onclose = () => resolve(ensureTerminalEvent(collected));
     ws.onerror = () => {
       try {
         ws.close();
@@ -552,6 +561,37 @@ export async function executeRemoteHttpRequest({
   }));
 
   return response;
+}
+
+/** Terminal event kinds on the wire (snake_case). */
+const TERMINAL_KINDS = ["completed", "failed", "cancelled"];
+
+/**
+ * Ensures the collected events end in a terminal event. When the runner closed
+ * the stream before completed/failed/cancelled, appends a synthetic failed
+ * event so the response surfaces an error instead of a phantom status 200.
+ */
+export function ensureTerminalEvent(events: ExecutionEvent[]): ExecutionEvent[] {
+  if (events.some((e) => TERMINAL_KINDS.includes(e.kind))) return events;
+  const last = events[events.length - 1];
+  return [
+    ...events,
+    {
+      execution_id: last?.execution_id ?? "",
+      seq: (last?.seq ?? 0) + 1,
+      timestamp_ms: Date.now(),
+      kind: "failed",
+      message: "Runner closed the event stream before completion",
+    },
+  ];
+}
+
+function safeParseUrl(url: string): URL | null {
+  try {
+    return new URL(url);
+  } catch {
+    return null;
+  }
 }
 
 /** Re-decodes the response body from the events (shared with the mapper). */

@@ -45,7 +45,13 @@ pub enum EventKind {
     RequestHeaders { headers: Vec<(String, String)> },
     RequestMessage { payload_json: String },
     HalfClose,
-    ResponseHeaders { status: u16 },
+    ResponseHeaders {
+        status: u16,
+        /// Response headers as (name, value) pairs. `serde(default)` keeps old
+        /// events (emitted without headers) deserializable on the wire.
+        #[serde(default)]
+        headers: Vec<(String, String)>,
+    },
     ResponseMessage { payload_json: String },
     Trailers { items: Vec<(String, String)> },
     Completed { duration_ms: u64 },
@@ -156,8 +162,11 @@ mod tests {
             2
         );
         assert_eq!(
-            log.push(EventKind::ResponseHeaders { status: 200 }, 10)
-                .unwrap(),
+            log.push(
+                EventKind::ResponseHeaders { status: 200, headers: vec![] },
+                10,
+            )
+            .unwrap(),
             3
         );
         assert_eq!(
@@ -190,8 +199,11 @@ mod tests {
         )
         .unwrap();
         log.push(EventKind::HalfClose, 4).unwrap();
-        log.push(EventKind::ResponseHeaders { status: 200 }, 5)
-            .unwrap();
+        log.push(
+            EventKind::ResponseHeaders { status: 200, headers: vec![] },
+            5,
+        )
+        .unwrap();
         log.push(
             EventKind::ResponseMessage {
                 payload_json: "{}".into(),
@@ -209,6 +221,25 @@ mod tests {
         log.push(EventKind::Completed { duration_ms: 8 }, 8)
             .unwrap();
         assert_eq!(log.events().len(), 9);
+    }
+
+    #[test]
+    fn response_headers_default_keeps_old_wire_format() {
+        // Events emitted before the headers field existed must deserialize
+        #[derive(serde::Deserialize)]
+        struct Wire {
+            #[serde(flatten)]
+            kind: EventKind,
+        }
+        let wire: Wire =
+            serde_json::from_str(r#"{"kind": "response_headers", "status": 200}"#).unwrap();
+        assert_eq!(
+            wire.kind,
+            EventKind::ResponseHeaders {
+                status: 200,
+                headers: vec![]
+            }
+        );
     }
 
     #[test]

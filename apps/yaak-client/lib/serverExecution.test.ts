@@ -4,6 +4,7 @@ import {
   buildRemoteBody,
   buildRemoteUrl,
   buildRemoteUrlForGraphqlGet,
+  ensureTerminalEvent,
   executionEventDetail,
   executionEventsToHttpResponse,
   stripJsonComments,
@@ -215,6 +216,66 @@ describe("graphql GET url", () => {
     expect(url).toBe(
       `http://api.test/graphql?query=${encodeURIComponent("{ me }")}&operationName=Me`,
     );
+  });
+});
+
+describe("ensureTerminalEvent", () => {
+  test("appends a synthetic failed event when the stream closed early", () => {
+    const events = [
+      ev({ seq: 1, kind: "started", location: { Remote: { runner: "r1" } } }),
+      ev({ seq: 2, kind: "response_headers", status: 200 }),
+    ];
+    const out = ensureTerminalEvent(events);
+    const synthetic = out[2];
+    expect(out).toHaveLength(3);
+    expect(synthetic?.kind).toBe("failed");
+    expect(synthetic?.message).toBe("Runner closed the event stream before completion");
+    expect(synthetic?.seq).toBe(3);
+    expect(synthetic?.execution_id).toBe("exec-1");
+  });
+
+  test("leaves complete streams untouched", () => {
+    const events = [
+      ev({ seq: 1, kind: "started", location: "Local" }),
+      ev({ seq: 2, kind: "completed", duration_ms: 1 }),
+    ];
+    expect(ensureTerminalEvent(events)).toBe(events);
+    expect(ensureTerminalEvent([ev({ seq: 1, kind: "failed", message: "x" })])).toHaveLength(1);
+    expect(ensureTerminalEvent([ev({ seq: 1, kind: "cancelled" })])).toHaveLength(1);
+  });
+
+  test("an early-closed stream maps to an errored response, not status 200", () => {
+    const res = executionEventsToHttpResponse(
+      ensureTerminalEvent([ev({ seq: 1, kind: "started", location: "Local" })]),
+      SEED,
+    );
+    expect(res.error).toBe("Runner closed the event stream before completion");
+    expect(res.status).toBe(0);
+    expect(res.state).toBe("closed");
+  });
+});
+
+describe("executeRemoteHttpRequest runner URL validation", () => {
+  test("rejects a runner URL without http(s) scheme with a clear message", async () => {
+    const { executeRemoteHttpRequest } = await import("./serverExecution");
+    await expect(
+      executeRemoteHttpRequest({
+        request: { id: "rq_1", workspaceId: "wr_test" } as never,
+        runnerUrl: "ftp://runner.example",
+        environmentId: null,
+      }),
+    ).rejects.toThrow("Runner-URL muss mit http:// oder https:// beginnen");
+  });
+
+  test("rejects a malformed runner URL", async () => {
+    const { executeRemoteHttpRequest } = await import("./serverExecution");
+    await expect(
+      executeRemoteHttpRequest({
+        request: { id: "rq_1", workspaceId: "wr_test" } as never,
+        runnerUrl: "not a url at all",
+        environmentId: null,
+      }),
+    ).rejects.toThrow("Runner-URL ist ungültig");
   });
 });
 

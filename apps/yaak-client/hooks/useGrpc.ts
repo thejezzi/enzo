@@ -25,7 +25,8 @@ export function useGrpc(
   const go = useMutation<void, string>({
     mutationKey: ["grpc_go", conn?.id],
     mutationFn: async () => {
-      // The remote runner rejects gRPC with 422; fail fast with a clear message instead
+      // Remote gRPC execution is coming (B2); the client does not send gRPC to
+      // the runner yet, so fail fast with a clear message instead
       if (req != null && getServerExecutionSettings(req.workspaceId).runOnServer) {
         throw new Error("Running gRPC on the server is not supported yet");
       }

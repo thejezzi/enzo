@@ -140,8 +140,8 @@ async fn run_http(reg: Registry, id: String, spec: HttpRequestSpec, start: Insta
     emit(&reg, &id, EventKind::RequestHeaders { headers: spec.headers.clone() });
 
     match execute_http(&spec).await {
-        Ok((status, payload_json)) => {
-            emit(&reg, &id, EventKind::ResponseHeaders { status });
+        Ok((status, headers, payload_json)) => {
+            emit(&reg, &id, EventKind::ResponseHeaders { status, headers });
             emit(&reg, &id, EventKind::ResponseMessage { payload_json });
         }
         Err(message) => {
@@ -229,7 +229,9 @@ async fn execute_grpc(reg: &Registry, id: &str, spec: &GrpcRequestSpec) -> Resul
             .server_streaming(&spec.service, &spec.method, &message_json, &metadata)
             .await
             .map_err(grpc_failure_message)?;
-        emit(reg, id, EventKind::ResponseHeaders { status: 200 });
+        // shortcut: tonic response metadata is not threaded through yaak-grpc yet —
+        // headers stay empty until then
+        emit(reg, id, EventKind::ResponseHeaders { status: 200, headers: Vec::new() });
 
         let mut stream = response.into_inner();
         loop {
@@ -255,7 +257,7 @@ async fn execute_grpc(reg: &Registry, id: &str, spec: &GrpcRequestSpec) -> Resul
             .unary(&spec.service, &spec.method, &message_json, &metadata, None)
             .await
             .map_err(grpc_failure_message)?;
-        emit(reg, id, EventKind::ResponseHeaders { status: 200 });
+        emit(reg, id, EventKind::ResponseHeaders { status: 200, headers: Vec::new() });
 
         let payload_json = yaak_grpc::message_to_json(&response.into_inner())?;
         emit(reg, id, EventKind::ResponseMessage { payload_json });
@@ -306,7 +308,7 @@ fn metadata_to_items(metadata: yaak_grpc::MetadataMap) -> Vec<(String, String)> 
 /// Executes an HTTP request with yaak-http and returns (status, JSON-encoded
 /// response body). shortcut: binary bodies are lossy-UTF8 JSON-encoded —
 /// upgrade when the client needs binary fidelity.
-async fn execute_http(spec: &HttpRequestSpec) -> Result<(u16, String), String> {
+async fn execute_http(spec: &HttpRequestSpec) -> Result<(u16, Vec<(String, String)>, String), String> {
     use yaak_http::sender::{HttpSender, ReqwestSender};
     use yaak_http::types::{SendableBody, SendableHttpRequest};
 
@@ -335,15 +337,16 @@ async fn execute_http(spec: &HttpRequestSpec) -> Result<(u16, String), String> {
     let drain = tokio::spawn(async move { while event_rx.recv().await.is_some() {} });
 
     let send_task = tokio::spawn(async move { sender.send(sendable, event_tx).await });
-    let response =
+    let mut response =
         send_task.await.map_err(|e| format!("engine panicked: {e}"))?.map_err(|e| e.to_string())?;
     let status = response.status;
+    let headers = std::mem::take(&mut response.headers);
     let (body_bytes, _stats) = response.bytes().await.map_err(|e| e.to_string())?;
     drain.abort();
 
     let body_text = String::from_utf8_lossy(&body_bytes);
     let payload_json = serde_json::to_string(body_text.as_ref()).map_err(|e| e.to_string())?;
-    Ok((status, payload_json))
+    Ok((status, headers, payload_json))
 }
 
 async fn events_ws(
