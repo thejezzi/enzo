@@ -30,6 +30,7 @@ import { PillButton } from "./core/PillButton";
 import { HttpResponseTimeline } from "./HttpResponseTimeline";
 import { RecentHttpResponsesDropdown } from "./RecentHttpResponsesDropdown";
 import { EventStreamViewer } from "./responseViewers/EventStreamViewer";
+import { LuaBodyViewer } from "./responseViewers/LuaBodyViewer";
 import { RecentFiltersDropdown } from "./responseViewers/RecentFiltersDropdown";
 
 interface Props {
@@ -100,11 +101,22 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
     [activeResponse, responseEvents.data?.length, setTimelineViewMode, timelineViewMode],
   );
 
+  const responseIsJson = useMemo(
+    () => responseView?.contentType?.split(";")[0]?.trim() === "application/json",
+    [responseView],
+  );
+
   const renderBodyViewer = useCallback(
-    ({ mimeType, viewMode }: HostBodyViewerArgs) =>
-      activeResponse != null && mimeType?.match(/^text\/event-stream/i) && viewMode === "pretty" ? (
-        <EventStreamViewer response={activeResponse} />
-      ) : null,
+    ({ mimeType, viewMode, body }: HostBodyViewerArgs) => {
+      if (activeResponse == null) return null;
+      if (mimeType?.match(/^text\/event-stream/i) && viewMode === "pretty") {
+        return <EventStreamViewer response={activeResponse} />;
+      }
+      if (viewMode === "lua" && mimeType === "application/json") {
+        return <LuaBodyViewer response={activeResponse} body={body} />;
+      }
+      return null;
+    },
     [activeResponse],
   );
 
@@ -126,6 +138,7 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
       onCancel={cancel.mutate}
       cookieCounts={cookieCounts}
       extraTabs={extraTabs}
+      luaViewMode={responseIsJson}
       textViewer={textViewer}
       renderBodyViewer={renderBodyViewer}
       renderCopyButton={renderCopyButton}

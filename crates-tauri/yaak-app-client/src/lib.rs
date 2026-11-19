@@ -63,6 +63,7 @@ mod grpc;
 mod history;
 mod http_request;
 mod import;
+mod lua_formatters;
 mod models_ext;
 mod notifications;
 mod plugin_events;

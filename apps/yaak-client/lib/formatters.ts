@@ -20,6 +20,19 @@ export async function tryFormatJson(text: string): Promise<string> {
   return text;
 }
 
+/** Formats through pharago's sandboxed Lua formatters (epoch → ISO, `_ms`, `*_bytes`, ...) */
+export async function tryFormatJsonLua(text: string): Promise<string> {
+  if (text === "") return text;
+
+  try {
+    return await rpc<string>("cmd_lua_format_json", { text });
+  } catch (err) {
+    console.warn("Failed to apply Lua formatters", err);
+  }
+
+  return text;
+}
+
 export async function tryFormatGraphql(text: string): Promise<string> {
   if (text === "") return text;
 

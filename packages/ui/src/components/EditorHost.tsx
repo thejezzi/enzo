@@ -5,6 +5,7 @@ import type { ComponentType, ReactNode } from "react";
 import { createContext, useContext, useMemo } from "react";
 import type { SetStoredValue, StoredValue, UseStoredValue } from "../hooks/useStoredValue";
 import { useInMemoryStoredValue } from "../hooks/useStoredValue";
+import type { ResponseViewMode } from "./http/ResponseBodyViewer";
 import type { HttpBodyLoader } from "./http/types";
 import type { MultipartViewerProps } from "./viewers/MultipartViewer";
 import { MultipartViewer } from "./viewers/MultipartViewer";
@@ -126,7 +127,7 @@ export interface HostBodyViewerArgs {
   source: "response" | "request";
   /** The media type, without parameters */
   mimeType: string | null;
-  viewMode: "pretty" | "raw";
+  viewMode: ResponseViewMode;
   body: HttpBodyLoader;
   /** Whether the whole body has arrived */
   complete: boolean;

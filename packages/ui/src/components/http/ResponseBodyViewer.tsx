@@ -17,7 +17,7 @@ import { VideoViewer } from "../viewers/VideoViewer";
 import { WebPageViewer } from "../viewers/WebPageViewer";
 import type { HttpBodyLoader, HttpResponseView } from "./types";
 
-export type ResponseViewMode = "pretty" | "raw";
+export type ResponseViewMode = "pretty" | "raw" | "lua";
 
 /** What the text viewer adds for the app, like its filter history and save and copy buttons */
 export type ResponseTextViewerExtras = Pick<
@@ -32,6 +32,8 @@ interface Props {
   textViewer?: ResponseTextViewerExtras;
   /** Stop a request that's still being sent */
   onCancel?: () => void;
+  /** Show the Lua view-mode option for JSON bodies (pharago's Lua formatters) */
+  luaViewMode?: boolean;
   /** Viewers only this pane's app has, tried before the host's and the shared ones */
   renderBodyViewer?: EditorHost["renderBodyViewer"];
 }
@@ -43,6 +45,7 @@ export function ResponseBodyViewer({
   viewMode,
   textViewer,
   onCancel,
+  luaViewMode,
   renderBodyViewer: renderPaneBodyViewer,
 }: Props) {
   const { renderBodyViewer: renderHostBodyViewer } = useEditorHost();

@@ -478,6 +478,17 @@ async fn cmd_format_json<R: Runtime>(ctx: ClientCtx<R>, req: CmdFormatJsonReq) -
     Ok(yaak_commands::data::cmd_format_json(ctx, req).await?)
 }
 
+async fn cmd_lua_format_json<R: Runtime>(
+    _ctx: ClientCtx<R>,
+    req: CmdLuaFormatJsonReq,
+) -> Result<String> {
+    // The engine runs on its own thread; keep it off the async runtime
+    let input = req.text.clone();
+    Ok(tokio::task::spawn_blocking(move || crate::lua_formatters::format_json(&input))
+        .await
+        .unwrap_or(req.text))
+}
+
 async fn cmd_format_graphql<R: Runtime>(
     _ctx: ClientCtx<R>,
     req: CmdFormatGraphqlReq,

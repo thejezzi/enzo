@@ -67,7 +67,7 @@ tauri-plugin-shell = { workspace = true }
 tauri-plugin-single-instance = { version = "2.4.2", features = ["deep-link"] }
 tauri-plugin-updater = "2.10.1"
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["sync"] }
+tokio = { workspace = true, features = ["sync", "rt"] }
 tokio-stream = "0.1.17"
 tokio-tungstenite = { version = "0.30.0", default-features = false }
 url = "2"
@@ -75,6 +75,7 @@ tokio-util = { version = "0.7", features = ["codec"] }
 ts-rs = { workspace = true }
 yaak-rpc = { workspace = true }
 yaak-rpc-schema = { workspace = true }
+lua-formatters = { path = "../../crates/lua-formatters" }
 uuid = "1.12.1"
 yaak-api = { workspace = true }
 yaak-common = { workspace = true }
