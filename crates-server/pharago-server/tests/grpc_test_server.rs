@@ -18,14 +18,14 @@ use tonic::server::{Grpc as ServerGrpc, NamedService, ServerStreamingService, Un
 use tonic::{Code, Request, Response, Status};
 use tonic_reflection::server::Builder as ReflectionBuilder;
 use yaak_grpc::prost_reflect::bytes::{Buf, BufMut};
-use yaak_grpc::prost_reflect::{
-    DescriptorPool, DynamicMessage, MessageDescriptor, Value as FieldValue,
-};
 use yaak_grpc::prost_reflect::prost::Message;
 use yaak_grpc::prost_reflect::prost_types::{
-    field_descriptor_proto::{Label, Type},
     DescriptorProto, FieldDescriptorProto, FileDescriptorProto, FileDescriptorSet,
     MethodDescriptorProto, ServiceDescriptorProto,
+    field_descriptor_proto::{Label, Type},
+};
+use yaak_grpc::prost_reflect::{
+    DescriptorPool, DynamicMessage, MessageDescriptor, Value as FieldValue,
 };
 
 const PACKAGE: &str = "test.v1";
@@ -96,7 +96,10 @@ fn descriptor_set() -> FileDescriptorSet {
                 message("EchoRequest", vec![field("text", 1, Type::String)]),
                 message(
                     "EchoResponse",
-                    vec![field("text", 1, Type::String), field("index", 2, Type::Int32)],
+                    vec![
+                        field("text", 1, Type::String),
+                        field("index", 2, Type::Int32),
+                    ],
                 ),
             ],
             service: vec![ServiceDescriptorProto {
@@ -208,9 +211,7 @@ async fn dispatch(
     Ok(match method_name.as_str() {
         "Unary" => grpc.unary(UnaryEcho { output_desc }, req).await,
         "Slow" => grpc.unary(SlowEcho { output_desc }, req).await,
-        "ServerStream" => grpc
-            .server_streaming(ServerStreamEcho { output_desc }, req)
-            .await,
+        "ServerStream" => grpc.server_streaming(ServerStreamEcho { output_desc }, req).await,
         _ => Status::unimplemented(format!("unknown method {method_name}")).into_http(),
     })
 }
@@ -225,11 +226,7 @@ impl UnaryService<DynamicMessage> for UnaryEcho {
 
     fn call(&mut self, req: Request<DynamicMessage>) -> Self::Future {
         let text = echo_text(req.into_inner());
-        std::future::ready(Ok(Response::new(response_message(
-            &self.output_desc,
-            &text,
-            0,
-        ))))
+        std::future::ready(Ok(Response::new(response_message(&self.output_desc, &text, 0))))
     }
 }
 
@@ -263,9 +260,7 @@ impl ServerStreamingService<DynamicMessage> for ServerStreamEcho {
     fn call(&mut self, req: Request<DynamicMessage>) -> Self::Future {
         let desc = self.output_desc.clone();
         let text = echo_text(req.into_inner());
-        let messages: Vec<_> = (0..3)
-            .map(|i| Ok(response_message(&desc, &text, i)))
-            .collect();
+        let messages: Vec<_> = (0..3).map(|i| Ok(response_message(&desc, &text, i))).collect();
         std::future::ready(Ok(Response::new(Box::pin(tokio_stream::iter(messages)))))
     }
 }

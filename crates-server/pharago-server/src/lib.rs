@@ -52,10 +52,7 @@ fn runner_name() -> String {
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
+    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
 }
 
 /// Appends an event to the execution's log and broadcasts it. Returns false
@@ -78,10 +75,7 @@ fn emit(reg: &Registry, id: &str, kind: EventKind) -> bool {
 }
 
 fn is_terminal(kind: &EventKind) -> bool {
-    matches!(
-        kind,
-        EventKind::Completed { .. } | EventKind::Cancelled | EventKind::Failed { .. }
-    )
+    matches!(kind, EventKind::Completed { .. } | EventKind::Cancelled | EventKind::Failed { .. })
 }
 
 async fn execute(
@@ -90,13 +84,10 @@ async fn execute(
 ) -> Result<Json<serde_json::Value>, Response> {
     let id = uuid::Uuid::new_v4().to_string();
     let (tx, _) = broadcast::channel(256);
-    reg.inner.lock().unwrap().insert(
-        id.clone(),
-        ExecutionEntry {
-            log: EventLog::new(id.clone()),
-            tx: tx.clone(),
-        },
-    );
+    reg.inner
+        .lock()
+        .unwrap()
+        .insert(id.clone(), ExecutionEntry { log: EventLog::new(id.clone()), tx: tx.clone() });
     tokio::spawn(run_execution(reg.clone(), id.clone(), req));
     Ok(Json(serde_json::json!({ "executionId": id })))
 }
@@ -106,11 +97,7 @@ async fn run_execution(reg: Registry, id: String, req: ExecutionRequest) {
     emit(
         &reg,
         &id,
-        EventKind::Started {
-            location: ExecutionLocation::Remote {
-                runner: runner_name(),
-            },
-        },
+        EventKind::Started { location: ExecutionLocation::Remote { runner: runner_name() } },
     );
 
     match req {
@@ -120,22 +107,12 @@ async fn run_execution(reg: Registry, id: String, req: ExecutionRequest) {
 }
 
 async fn run_http(reg: Registry, id: String, spec: HttpRequestSpec, start: Instant) {
-    emit(
-        &reg,
-        &id,
-        EventKind::RequestHeaders {
-            headers: spec.headers.clone(),
-        },
-    );
+    emit(&reg, &id, EventKind::RequestHeaders { headers: spec.headers.clone() });
 
     match execute_http(&spec).await {
         Ok((status, payload_json)) => {
             emit(&reg, &id, EventKind::ResponseHeaders { status });
-            emit(
-                &reg,
-                &id,
-                EventKind::ResponseMessage { payload_json },
-            );
+            emit(&reg, &id, EventKind::ResponseMessage { payload_json });
         }
         Err(message) => {
             emit(&reg, &id, EventKind::Failed { message });
@@ -143,13 +120,7 @@ async fn run_http(reg: Registry, id: String, spec: HttpRequestSpec, start: Insta
         }
     }
 
-    emit(
-        &reg,
-        &id,
-        EventKind::Completed {
-            duration_ms: start.elapsed().as_millis() as u64,
-        },
-    );
+    emit(&reg, &id, EventKind::Completed { duration_ms: start.elapsed().as_millis() as u64 });
 }
 
 /// Default so a hanging target cannot leave an execution without a terminal
@@ -157,13 +128,7 @@ async fn run_http(reg: Registry, id: String, spec: HttpRequestSpec, start: Insta
 const GRPC_DEFAULT_DEADLINE_MS: u64 = 30_000;
 
 async fn run_grpc(reg: Registry, id: String, spec: GrpcRequestSpec, start: Instant) {
-    emit(
-        &reg,
-        &id,
-        EventKind::RequestHeaders {
-            headers: spec.metadata.clone(),
-        },
-    );
+    emit(&reg, &id, EventKind::RequestHeaders { headers: spec.metadata.clone() });
 
     let deadline_ms = spec.deadline_ms.unwrap_or(GRPC_DEFAULT_DEADLINE_MS);
     match tokio::time::timeout(Duration::from_millis(deadline_ms), execute_grpc(&reg, &id, &spec))
@@ -173,9 +138,7 @@ async fn run_grpc(reg: Registry, id: String, spec: GrpcRequestSpec, start: Insta
             emit(
                 &reg,
                 &id,
-                EventKind::Completed {
-                    duration_ms: start.elapsed().as_millis() as u64,
-                },
+                EventKind::Completed { duration_ms: start.elapsed().as_millis() as u64 },
             );
         }
         Ok(Err(message)) => {
@@ -227,18 +190,9 @@ async fn execute_grpc(reg: &Registry, id: &str, spec: &GrpcRequestSpec) -> Resul
         ));
     }
 
-    let message_json = spec
-        .message_json
-        .clone()
-        .unwrap_or_else(|| "{}".to_string());
+    let message_json = spec.message_json.clone().unwrap_or_else(|| "{}".to_string());
 
-    emit(
-        reg,
-        id,
-        EventKind::RequestMessage {
-            payload_json: message_json.clone(),
-        },
-    );
+    emit(reg, id, EventKind::RequestMessage { payload_json: message_json.clone() });
 
     if method.is_server_streaming() {
         let response = connection
@@ -260,13 +214,7 @@ async fn execute_grpc(reg: &Registry, id: &str, spec: &GrpcRequestSpec) -> Resul
                         .await
                         .map_err(|s| grpc_status_message(&s))?
                         .unwrap_or_default();
-                    emit(
-                        reg,
-                        id,
-                        EventKind::Trailers {
-                            items: metadata_to_items(trailers),
-                        },
-                    );
+                    emit(reg, id, EventKind::Trailers { items: metadata_to_items(trailers) });
                     return Ok(());
                 }
                 Err(status) => return Err(grpc_status_message(&status)),
@@ -284,9 +232,7 @@ async fn execute_grpc(reg: &Registry, id: &str, spec: &GrpcRequestSpec) -> Resul
         emit(
             reg,
             id,
-            EventKind::Trailers {
-                items: vec![("grpc-status".to_string(), "0".to_string())],
-            },
+            EventKind::Trailers { items: vec![("grpc-status".to_string(), "0".to_string())] },
         );
         Ok(())
     }
@@ -320,8 +266,7 @@ fn metadata_to_items(metadata: yaak_grpc::MetadataMap) -> Vec<(String, String)> 
     let mut items = Vec::new();
     for entry in metadata.iter() {
         match entry {
-            Ascii(k, v) => items
-                .push((k.to_string(), v.to_str().unwrap_or_default().to_string())),
+            Ascii(k, v) => items.push((k.to_string(), v.to_str().unwrap_or_default().to_string())),
             Binary(k, v) => items.push((k.to_string(), format!("{:?}", v))),
         }
     }
@@ -360,10 +305,8 @@ async fn execute_http(spec: &HttpRequestSpec) -> Result<(u16, String), String> {
     let drain = tokio::spawn(async move { while event_rx.recv().await.is_some() {} });
 
     let send_task = tokio::spawn(async move { sender.send(sendable, event_tx).await });
-    let response = send_task
-        .await
-        .map_err(|e| format!("engine panicked: {e}"))?
-        .map_err(|e| e.to_string())?;
+    let response =
+        send_task.await.map_err(|e| format!("engine panicked: {e}"))?.map_err(|e| e.to_string())?;
     let status = response.status;
     let (body_bytes, _stats) = response.bytes().await.map_err(|e| e.to_string())?;
     drain.abort();
@@ -389,11 +332,7 @@ async fn stream_events(mut socket: WebSocket, reg: Registry, id: String) {
             (
                 entry.tx.subscribe(),
                 entry.log.events().to_vec(),
-                entry
-                    .log
-                    .events()
-                    .last()
-                    .is_some_and(|e| is_terminal(&e.kind)),
+                entry.log.events().last().is_some_and(|e| is_terminal(&e.kind)),
             )
         })
     };
@@ -403,19 +342,17 @@ async fn stream_events(mut socket: WebSocket, reg: Registry, id: String) {
             execution_id: id.clone(),
             seq: 0,
             timestamp_ms: now_ms(),
-            kind: EventKind::Failed {
-                message: "unknown execution id".to_string(),
-            },
+            kind: EventKind::Failed { message: "unknown execution id".to_string() },
         };
-        let _ = socket
-            .send(Message::Text(serde_json::to_string(&ev).unwrap()))
-            .await;
+        let _ = socket.send(Message::Text(serde_json::to_string(&ev).unwrap())).await;
         let _ = socket.send(Message::Close(None)).await;
         return;
     };
 
     for event in replay {
-        let Ok(text) = serde_json::to_string(&event) else { return };
+        let Ok(text) = serde_json::to_string(&event) else {
+            return;
+        };
         if socket.send(Message::Text(text)).await.is_err() {
             return;
         }
@@ -429,7 +366,9 @@ async fn stream_events(mut socket: WebSocket, reg: Registry, id: String) {
         match rx.recv().await {
             Ok(event) => {
                 let terminal = is_terminal(&event.kind);
-                let Ok(text) = serde_json::to_string(&event) else { return };
+                let Ok(text) = serde_json::to_string(&event) else {
+                    return;
+                };
                 if socket.send(Message::Text(text)).await.is_err() {
                     return;
                 }
