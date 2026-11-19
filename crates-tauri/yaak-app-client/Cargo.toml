@@ -67,7 +67,7 @@ tauri-plugin-shell = { workspace = true }
 tauri-plugin-single-instance = { version = "2.4.2", features = ["deep-link"] }
 tauri-plugin-updater = "2.10.1"
 thiserror = { workspace = true }
-tokio = { workspace = true, features = ["sync", "rt"] }
+tokio = { workspace = true, features = ["sync", "rt", "net", "io-util", "time", "macros"] }
 tokio-stream = "0.1.17"
 tokio-tungstenite = { version = "0.30.0", default-features = false }
 url = "2"

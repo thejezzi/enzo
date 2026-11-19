@@ -24,7 +24,7 @@ pub const DEFAULT_LOGIN_TIMEOUT: Duration = Duration::from_secs(120);
 #[derive(Debug, Deserialize)]
 struct LoginStart {
     authorize_url: String,
-    #[allow(dead_code)] // Forwarded to /auth/callback only as received
+    #[allow(dead_code)] // Login-Response state; the callback uses the redirect state instead
     state: String,
 }
 
@@ -32,7 +32,8 @@ struct LoginStart {
 #[derive(Debug, Deserialize)]
 struct CallbackResponse {
     token: String,
-    expires_at: Option<String>,
+    // Epoch seconds (i64) as sent by the runner's /auth/callback
+    expires_at: Option<i64>,
     user: CallbackUser,
 }
 
@@ -105,7 +106,7 @@ async fn login(
 
     Ok(PharagoLoginResult {
         token: response.token,
-        expires_at: response.expires_at,
+        expires_at: response.expires_at.map(|e| e.to_string()),
         user: PharagoUser {
             id: response.user.id,
             email: response.user.email,
@@ -269,7 +270,8 @@ mod tests {
                 } else if path.starts_with("/auth/callback") {
                     assert!(path.contains("code=cd_456"), "code missing: {path}");
                     assert!(path.contains("state=st_123"), "state missing: {path}");
-                    r#"{"token":"tok_789","expires_at":"2030-01-01T00:00:00","user":{"id":"us_1","email":"a@b.c","role":"admin"}}"#.to_string()
+                    // Mirrors the real wire contract: expires_at is a JSON NUMBER (epoch seconds)
+                    r#"{"token":"tok_789","expires_at":1893456000,"user":{"id":"us_1","email":"a@b.c","role":"admin"}}"#.to_string()
                 } else {
                     panic!("mock runner got unexpected path: {path}");
                 };
@@ -321,7 +323,7 @@ mod tests {
         let result = loopback_login(&runner, open_browser).await.unwrap();
 
         assert_eq!(result.token, "tok_789");
-        assert_eq!(result.expires_at.as_deref(), Some("2030-01-01T00:00:00"));
+        assert_eq!(result.expires_at.as_deref(), Some("1893456000"));
         assert_eq!(result.user.id, "us_1");
         assert_eq!(result.user.email, "a@b.c");
         assert_eq!(result.user.role, "admin");
