@@ -41,16 +41,36 @@ pub enum ExecutionRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum EventKind {
-    Started { location: ExecutionLocation },
-    RequestHeaders { headers: Vec<(String, String)> },
-    RequestMessage { payload_json: String },
+    Started {
+        location: ExecutionLocation,
+    },
+    RequestHeaders {
+        headers: Vec<(String, String)>,
+    },
+    RequestMessage {
+        payload_json: String,
+    },
     HalfClose,
-    ResponseHeaders { status: u16 },
-    ResponseMessage { payload_json: String },
-    Trailers { items: Vec<(String, String)> },
-    Completed { duration_ms: u64 },
+    ResponseHeaders {
+        status: u16,
+        /// Response headers as (name, value) pairs. `serde(default)` keeps old
+        /// events (emitted without headers) deserializable on the wire.
+        #[serde(default)]
+        headers: Vec<(String, String)>,
+    },
+    ResponseMessage {
+        payload_json: String,
+    },
+    Trailers {
+        items: Vec<(String, String)>,
+    },
+    Completed {
+        duration_ms: u64,
+    },
     Cancelled,
-    Failed { message: String },
+    Failed {
+        message: String,
+    },
 }
 
 /// A single timestamped, sequence-numbered event of an execution.
@@ -86,10 +106,7 @@ const TERMINAL_EVENT: &str = "Completed, Cancelled or Failed";
 
 impl EventLog {
     pub fn new(execution_id: impl Into<String>) -> EventLog {
-        EventLog {
-            execution_id: execution_id.into(),
-            events: Vec::new(),
-        }
+        EventLog { execution_id: execution_id.into(), events: Vec::new() }
     }
 
     /// Appends an event, assigning the next sequence number (starting at 1).
@@ -136,9 +153,7 @@ mod tests {
     use super::*;
 
     fn local() -> EventKind {
-        EventKind::Started {
-            location: ExecutionLocation::Local,
-        }
+        EventKind::Started { location: ExecutionLocation::Local }
     }
 
     #[test]
@@ -156,15 +171,10 @@ mod tests {
             2
         );
         assert_eq!(
-            log.push(EventKind::ResponseHeaders { status: 200 }, 10)
-                .unwrap(),
+            log.push(EventKind::ResponseHeaders { status: 200, headers: vec![] }, 10,).unwrap(),
             3
         );
-        assert_eq!(
-            log.push(EventKind::Completed { duration_ms: 12 }, 12)
-                .unwrap(),
-            4
-        );
+        assert_eq!(log.push(EventKind::Completed { duration_ms: 12 }, 12).unwrap(), 4);
         assert_eq!(log.events().len(), 4);
         assert_eq!(log.execution_id(), "exec-1");
     }
@@ -173,52 +183,36 @@ mod tests {
     fn happy_grpc_streaming_path() {
         let mut log = EventLog::new("exec-2");
         log.push(local(), 0).unwrap();
-        log.push(EventKind::RequestHeaders { headers: vec![] }, 1)
-            .unwrap();
-        log.push(
-            EventKind::RequestMessage {
-                payload_json: "{}".into(),
-            },
-            2,
-        )
-        .unwrap();
-        log.push(
-            EventKind::RequestMessage {
-                payload_json: "{}".into(),
-            },
-            3,
-        )
-        .unwrap();
+        log.push(EventKind::RequestHeaders { headers: vec![] }, 1).unwrap();
+        log.push(EventKind::RequestMessage { payload_json: "{}".into() }, 2).unwrap();
+        log.push(EventKind::RequestMessage { payload_json: "{}".into() }, 3).unwrap();
         log.push(EventKind::HalfClose, 4).unwrap();
-        log.push(EventKind::ResponseHeaders { status: 200 }, 5)
+        log.push(EventKind::ResponseHeaders { status: 200, headers: vec![] }, 5).unwrap();
+        log.push(EventKind::ResponseMessage { payload_json: "{}".into() }, 6).unwrap();
+        log.push(EventKind::Trailers { items: vec![("grpc-status".into(), "0".into())] }, 7)
             .unwrap();
-        log.push(
-            EventKind::ResponseMessage {
-                payload_json: "{}".into(),
-            },
-            6,
-        )
-        .unwrap();
-        log.push(
-            EventKind::Trailers {
-                items: vec![("grpc-status".into(), "0".into())],
-            },
-            7,
-        )
-        .unwrap();
-        log.push(EventKind::Completed { duration_ms: 8 }, 8)
-            .unwrap();
+        log.push(EventKind::Completed { duration_ms: 8 }, 8).unwrap();
         assert_eq!(log.events().len(), 9);
+    }
+
+    #[test]
+    fn response_headers_default_keeps_old_wire_format() {
+        // Events emitted before the headers field existed must deserialize
+        #[derive(serde::Deserialize)]
+        struct Wire {
+            #[serde(flatten)]
+            kind: EventKind,
+        }
+        let wire: Wire =
+            serde_json::from_str(r#"{"kind": "response_headers", "status": 200}"#).unwrap();
+        assert_eq!(wire.kind, EventKind::ResponseHeaders { status: 200, headers: vec![] });
     }
 
     #[test]
     fn first_event_must_be_started() {
         let mut log = EventLog::new("exec-3");
         let err = log.push(EventKind::Cancelled, 0).unwrap_err();
-        assert_eq!(
-            err,
-            EventOrderError::FirstEventNotStarted(EventKind::Cancelled)
-        );
+        assert_eq!(err, EventOrderError::FirstEventNotStarted(EventKind::Cancelled));
         assert!(log.events().is_empty());
     }
 
@@ -226,26 +220,15 @@ mod tests {
     fn duplicate_started_rejected() {
         let mut log = EventLog::new("exec-4");
         log.push(local(), 0).unwrap();
-        assert!(matches!(
-            log.push(local(), 1),
-            Err(EventOrderError::DuplicateStarted)
-        ));
+        assert!(matches!(log.push(local(), 1), Err(EventOrderError::DuplicateStarted)));
     }
 
     #[test]
     fn no_event_after_completed() {
         let mut log = EventLog::new("exec-5");
         log.push(local(), 0).unwrap();
-        log.push(EventKind::Completed { duration_ms: 5 }, 5)
-            .unwrap();
-        let err = log
-            .push(
-                EventKind::Failed {
-                    message: "late".into(),
-                },
-                6,
-            )
-            .unwrap_err();
+        log.push(EventKind::Completed { duration_ms: 5 }, 5).unwrap();
+        let err = log.push(EventKind::Failed { message: "late".into() }, 6).unwrap_err();
         assert!(matches!(err, EventOrderError::AlreadyFinished(_)));
     }
 
@@ -253,13 +236,7 @@ mod tests {
     fn serde_json_roundtrip_with_tag_names() {
         let mut log = EventLog::new("exec-6");
         log.push(local(), 0).unwrap();
-        log.push(
-            EventKind::RequestMessage {
-                payload_json: "{\"a\":1}".into(),
-            },
-            1,
-        )
-        .unwrap();
+        log.push(EventKind::RequestMessage { payload_json: "{\"a\":1}".into() }, 1).unwrap();
         log.push(EventKind::Trailers { items: vec![] }, 2).unwrap();
         log.push(EventKind::Cancelled, 3).unwrap();
 

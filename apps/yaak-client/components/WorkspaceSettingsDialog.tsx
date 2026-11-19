@@ -5,12 +5,17 @@ import {
   workspaceMetasAtom,
   workspacesAtom,
 } from "@yaakapp-internal/models";
-import { Banner, HStack, InlineCode, CountBadge } from "@yaakapp-internal/ui";
+import { Banner, Checkbox, HStack, InlineCode, CountBadge } from "@yaakapp-internal/ui";
 import { useAtomValue } from "jotai";
 import { useEffect, useState } from "react";
 import { useAuthTab } from "../hooks/useAuthTab";
 import { useHeadersTab } from "../hooks/useHeadersTab";
 import { useInheritedHeaders } from "../hooks/useInheritedHeaders";
+import {
+  setServerExecutionSettings,
+  useServerExecutionSettings,
+} from "../hooks/useServerExecutionSettings";
+import { fireAndForget } from "../lib/fireAndForget";
 import { deleteModelWithConfirm } from "../lib/deleteModelWithConfirm";
 import { showDialog } from "../lib/dialog";
 import { router } from "../lib/router";
@@ -59,6 +64,11 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
     workspaceId,
     workspace != null && workspaceMeta == null,
   );
+  const { value: serverExecValue } = useServerExecutionSettings(workspaceId);
+  const serverExec = serverExecValue ?? {
+    runOnServer: false,
+    runnerUrl: "http://127.0.0.1:24080",
+  };
 
   if (workspace == null) {
     return (
@@ -130,6 +140,37 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
                 <InlineCode>WorkspaceMeta</InlineCode> could not be loaded: {workspaceMetaError}
               </Banner>
             ) : null}
+          </SettingsSection>
+          <SettingsSection title="Remote Execution">
+            <div className="space-y-3">
+              <Checkbox
+                size="md"
+                title="Run HTTP requests on server"
+                help="Send via the pharago runner instead of this machine. Authentication plugins and cookie jars are not applied remotely yet."
+                checked={serverExec.runOnServer === true}
+                onChange={(runOnServer) =>
+                  fireAndForget(
+                    setServerExecutionSettings(workspaceId, {
+                      runOnServer,
+                      runnerUrl: serverExec.runnerUrl,
+                    }),
+                  )
+                }
+              />
+              <PlainInput
+                label="Runner URL"
+                placeholder="http://127.0.0.1:24080"
+                defaultValue={serverExec.runnerUrl}
+                onChange={(runnerUrl) =>
+                  fireAndForget(
+                    setServerExecutionSettings(workspaceId, {
+                      runOnServer: serverExec.runOnServer === true,
+                      runnerUrl,
+                    }),
+                  )
+                }
+              />
+            </div>
           </SettingsSection>
           <ModelSettingsEditor model={workspace} showSectionTitles />
         </SettingsList>

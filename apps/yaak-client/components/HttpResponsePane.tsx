@@ -20,6 +20,7 @@ import { usePinnedHttpResponse } from "../hooks/usePinnedHttpResponse";
 import { useRecentFilters } from "../hooks/useRecentFilters";
 import { useResponseViewMode } from "../hooks/useResponseViewMode";
 import { useSaveResponse } from "../hooks/useSaveResponse";
+import { useServerExecutionEvents } from "../hooks/useServerExecutionEvents";
 import { useTimelineViewMode } from "../hooks/useTimelineViewMode";
 import { httpResponseToView } from "../lib/httpViews";
 import { getCookieCounts } from "../lib/model_util";
@@ -28,6 +29,7 @@ import { HotkeyList } from "./core/HotkeyList";
 import { IconButton } from "./core/IconButton";
 import { PillButton } from "./core/PillButton";
 import { HttpResponseTimeline } from "./HttpResponseTimeline";
+import { ServerEventsTimeline } from "./ServerEventsTimeline";
 import { RecentHttpResponsesDropdown } from "./RecentHttpResponsesDropdown";
 import { EventStreamViewer } from "./responseViewers/EventStreamViewer";
 import { LuaBodyViewer } from "./responseViewers/LuaBodyViewer";
@@ -40,6 +42,7 @@ interface Props {
 }
 
 const TAB_TIMELINE = "timeline";
+const TAB_SERVER_EVENTS = "server_events";
 
 export type TimelineViewMode = "timeline" | "text";
 
@@ -55,6 +58,7 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
   const [timelineViewMode, setTimelineViewMode] = useTimelineViewMode();
 
   const responseEvents = useHttpResponseEvents(activeResponse);
+  const serverEvents = useServerExecutionEvents(activeResponse?.id ?? null);
   const redirectDropWarning = useMemo(
     () => getRedirectDropWarning(responseEvents.data),
     [responseEvents.data],
@@ -75,31 +79,44 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
     [activeResponse, responseEvents.data],
   );
 
-  const extraTabs = useMemo<ExtraPaneTab[]>(
-    () =>
-      activeResponse == null
-        ? []
-        : [
+  const extraTabs = useMemo<ExtraPaneTab[]>(() => {
+    if (activeResponse == null) return [];
+    return [
+      {
+        tab: {
+          value: TAB_TIMELINE,
+          rightSlot: <CountBadge count={responseEvents.data?.length ?? 0} />,
+          options: {
+            value: timelineViewMode,
+            onChange: (v) => setTimelineViewMode((v as TimelineViewMode) ?? "timeline"),
+            items: [
+              { label: "Timeline", value: "timeline" },
+              { label: "Timeline (Text)", shortLabel: "Timeline", value: "text" },
+            ],
+          },
+        },
+        content: <HttpResponseTimeline response={activeResponse} viewMode={timelineViewMode} />,
+      },
+      ...(serverEvents.length > 0
+        ? [
             {
               tab: {
-                value: TAB_TIMELINE,
-                rightSlot: <CountBadge count={responseEvents.data?.length ?? 0} />,
-                options: {
-                  value: timelineViewMode,
-                  onChange: (v) => setTimelineViewMode((v as TimelineViewMode) ?? "timeline"),
-                  items: [
-                    { label: "Timeline", value: "timeline" },
-                    { label: "Timeline (Text)", shortLabel: "Timeline", value: "text" },
-                  ],
-                },
+                value: TAB_SERVER_EVENTS,
+                label: "Server Events",
+                rightSlot: <CountBadge count={serverEvents.length} />,
               },
-              content: (
-                <HttpResponseTimeline response={activeResponse} viewMode={timelineViewMode} />
-              ),
+              content: <ServerEventsTimeline events={serverEvents} />,
             },
-          ],
-    [activeResponse, responseEvents.data?.length, setTimelineViewMode, timelineViewMode],
-  );
+          ]
+        : []),
+    ];
+  }, [
+    activeResponse,
+    responseEvents.data?.length,
+    serverEvents,
+    setTimelineViewMode,
+    timelineViewMode,
+  ]);
 
   const responseIsJson = useMemo(
     () => responseView?.contentType?.split(";")[0]?.trim() === "application/json",

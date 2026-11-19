@@ -39,6 +39,7 @@ vi.mock("@yaakapp-internal/models", async () => {
 });
 vi.mock("@yaakapp-internal/ui", () => ({
   Banner: ({ children }: { children: ReactNode }) => <div role="alert">{children}</div>,
+  Checkbox: ({ title }: { title: ReactNode }) => <label>{title}</label>,
   CountBadge: () => null,
   HStack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
   InlineCode: ({ children }: { children: ReactNode }) => <code>{children}</code>,
@@ -46,6 +47,12 @@ vi.mock("@yaakapp-internal/ui", () => ({
 vi.mock("../hooks/useAuthTab", () => ({ useAuthTab: () => [] }));
 vi.mock("../hooks/useHeadersTab", () => ({ useHeadersTab: () => [] }));
 vi.mock("../hooks/useInheritedHeaders", () => ({ useInheritedHeaders: () => [] }));
+vi.mock("../hooks/useServerExecutionSettings", () => ({
+  setServerExecutionSettings: vi.fn(),
+  useServerExecutionSettings: () => ({
+    value: { runOnServer: false, runnerUrl: "http://127.0.0.1:24080" },
+  }),
+}));
 vi.mock("../lib/deleteModelWithConfirm", () => ({
   deleteModelWithConfirm: mocks.deleteModelWithConfirm,
 }));

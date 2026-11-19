@@ -3,7 +3,6 @@
 
 use std::time::Duration;
 
-use axum::Json;
 use execution_core::{ExecutionRequest, GrpcRequestSpec, HttpRequestSpec};
 use futures_util::StreamExt;
 use serde_json::Value;
@@ -24,7 +23,13 @@ async fn http_execution_streams_ordered_events() {
     // Target server the runner will execute against
     let (target_url, target_task) = spawn_app(axum::Router::new().route(
         "/hello",
-        axum::routing::post(|| async { Json(serde_json::json!({ "hello": "world" })) }),
+        axum::routing::post(|| async {
+            axum::response::Response::builder()
+                .header("x-pharago-echo", "custom-value-1")
+                .header("Content-Type", "application/json")
+                .body(axum::body::Body::from(r#"{"hello":"world"}"#))
+                .unwrap()
+        }),
     ))
     .await;
 
@@ -95,6 +100,15 @@ async fn http_execution_streams_ordered_events() {
     assert_eq!(events[0]["kind"], "started");
     assert_eq!(events[0]["location"]["Remote"]["runner"], "pharago-server");
     assert_eq!(events[2]["status"], 200);
+    let resp_headers = events[2]["headers"].as_array().expect("response_headers carries headers");
+    assert!(
+        resp_headers.iter().any(|h| h[0] == "x-pharago-echo" && h[1] == "custom-value-1"),
+        "custom response header flows through: {resp_headers:?}"
+    );
+    assert!(
+        resp_headers.iter().any(|h| h[0].as_str().unwrap().to_lowercase() == "content-type"),
+        "content-type present: {resp_headers:?}"
+    );
     assert!(
         events[3]["payloadJson"].is_null(), // snake_case on the wire
         "events use snake_case: {:?}",
