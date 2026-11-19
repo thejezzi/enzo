@@ -7,6 +7,9 @@
 //! - `GET /execute/:id/events` (WebSocket) → one JSON `ExecutionEvent` per
 //!   message (replay of events that already happened, then live), closing
 //!   after the terminal event (Completed / Cancelled / Failed)
+//!
+//! When auth is enabled (default; `PHARAGO_AUTH=0` turns it off) all routes
+//! require a session token; see [`auth`].
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
@@ -16,9 +19,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use axum::extract::ws::{Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Path, Request, State};
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode};
-use axum::middleware::{self, Next};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
 use axum::{Json, Router};
 use execution_core::{
     EventKind, EventLog, ExecutionEvent, ExecutionLocation, ExecutionRequest, GrpcRequestSpec,
@@ -27,6 +29,10 @@ use execution_core::{
 use tokio::sync::{broadcast, mpsc};
 use yaak_grpc::KeyAndValueRef::{Ascii, Binary};
 use yaak_grpc::manager::GrpcHandle;
+
+pub mod auth;
+
+pub use auth::{AuthConfig, AuthDbSource, router_with_auth};
 
 /// In-memory registry of running and finished executions. Events stay
 /// available for replay until the process exits; this runner keeps no
@@ -41,20 +47,18 @@ struct ExecutionEntry {
     tx: broadcast::Sender<ExecutionEvent>,
 }
 
-pub fn router() -> Router {
-    Router::new()
-        .route("/execute", post(execute))
-        .route("/execute/:id/events", get(events_ws))
-        .layer(middleware::from_fn(allow_webview_cors))
-        .with_state(Registry::default())
+/// The router as configured by the environment (`PHARAGO_AUTH`,
+/// `PHARAGO_AUTH_DB`, `PHARAGO_OIDC_ISSUER`, ...). See [`AuthConfig::from_env`].
+pub async fn router() -> Router {
+    auth::router_with_auth(AuthConfig::from_env()).await
 }
 
-/// Permissive CORS so the app's webview can call this runner directly (the
+/// Router with explicit auth configuration (tests).
 /// client integration does its own fetch + WebSocket). The runner binds to
 /// 127.0.0.1 only, so cross-origin JS on the same machine is the threat model
 /// anyway — shortcut: wildcard CORS is fine until the runner binds beyond
 /// localhost.
-async fn allow_webview_cors(req: Request, next: Next) -> Response {
+pub(crate) async fn allow_webview_cors(req: Request, next: Next) -> Response {
     let mut res = if req.method() == Method::OPTIONS {
         StatusCode::OK.into_response()
     } else {
@@ -108,7 +112,7 @@ fn is_terminal(kind: &EventKind) -> bool {
     matches!(kind, EventKind::Completed { .. } | EventKind::Cancelled | EventKind::Failed { .. })
 }
 
-async fn execute(
+pub(crate) async fn execute(
     State(reg): State<Registry>,
     Json(req): Json<ExecutionRequest>,
 ) -> Result<Json<serde_json::Value>, Response> {
@@ -351,7 +355,7 @@ async fn execute_http(
     Ok((status, headers, payload_json))
 }
 
-async fn events_ws(
+pub(crate) async fn events_ws(
     State(reg): State<Registry>,
     Path(id): Path<String>,
     ws: WebSocketUpgrade,

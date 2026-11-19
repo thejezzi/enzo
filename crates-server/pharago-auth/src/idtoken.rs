@@ -68,6 +68,11 @@ pub struct IdClaims {
     pub iat: Option<i64>,
     #[serde(default)]
     pub nonce: Option<String>,
+    /// Optional profile claims; pharago-server uses them for JIT provisioning.
+    #[serde(default)]
+    pub email: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
 }
 
 /// What a freshly received ID token must claim.

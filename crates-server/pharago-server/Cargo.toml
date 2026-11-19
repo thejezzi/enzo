@@ -18,6 +18,9 @@ bytes = "1"
 env_logger = "0.11"
 execution-core = { path = "../../crates/execution-core" }
 log = { workspace = true }
+pharago-auth = { path = "../pharago-auth" }
+reqwest = { workspace = true, features = ["json"] }
+serde = { workspace = true, features = ["derive"] }
 serde_json = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "sync", "net"] }
 tonic = { version = "0.14.6", default-features = false, features = ["transport"] }
@@ -28,9 +31,11 @@ yaak-http = { path = "../../crates/yaak-http" }
 [dev-dependencies]
 futures-util = "0.3"
 http = "1"
+pharago-test-oidc = { path = "../pharago-test-oidc" }
 reqwest = { workspace = true, features = ["json"] }
 tokio-stream = "0.1"
 tokio-tungstenite = "0.30"
 tonic = "0.14.6"
 tonic-reflection = "0.14.6"
 tower-service = "0.3"
+url = "2"

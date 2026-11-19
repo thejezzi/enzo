@@ -1,5 +1,7 @@
 //! End-to-end: POST /execute against a local echo server, stream events over
-//! the WebSocket, assert order and payload.
+//! the WebSocket, assert order and payload. Runs with auth disabled
+//! (AuthConfig::disabled) — the auth layer itself is covered by
+//! auth_integration.rs.
 
 use std::time::Duration;
 
@@ -34,7 +36,7 @@ async fn http_execution_streams_ordered_events() {
     .await;
 
     // The runner
-    let (runner_url, runner_task) = spawn_app(pharago_server::router()).await;
+    let (runner_url, runner_task) = spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await).await;
 
     // POST /execute
     let client = reqwest::Client::new();
@@ -238,7 +240,7 @@ fn grpc_spec(
 #[tokio::test]
 async fn grpc_unary_execution_streams_full_event_sequence() {
     let server = grpc_test_server::spawn().await;
-    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+    let (runner_url, task) = spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await).await;
 
     let (kinds, events) = run_grpc_and_collect(
         &runner_url,
@@ -288,7 +290,7 @@ async fn grpc_unary_execution_streams_full_event_sequence() {
 #[tokio::test]
 async fn grpc_server_streaming_emits_multiple_response_messages() {
     let server = grpc_test_server::spawn().await;
-    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+    let (runner_url, task) = spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await).await;
 
     let (kinds, events) = run_grpc_and_collect(
         &runner_url,
@@ -329,7 +331,7 @@ async fn grpc_server_streaming_emits_multiple_response_messages() {
 #[tokio::test]
 async fn grpc_unknown_method_fails_cleanly() {
     let server = grpc_test_server::spawn().await;
-    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+    let (runner_url, task) = spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await).await;
 
     let (kinds, events) = run_grpc_and_collect(
         &runner_url,
@@ -347,7 +349,7 @@ async fn grpc_unknown_method_fails_cleanly() {
 #[tokio::test]
 async fn grpc_deadline_exceeded_fails() {
     let server = grpc_test_server::spawn().await;
-    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+    let (runner_url, task) = spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await).await;
 
     let (kinds, events) = run_grpc_and_collect(
         &runner_url,
@@ -368,7 +370,7 @@ async fn grpc_deadline_exceeded_fails() {
 
 #[tokio::test]
 async fn grpc_unavailable_endpoint_fails() {
-    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+    let (runner_url, task) = spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await).await;
 
     // Nothing listens on port 1
     let (kinds, events) = run_grpc_and_collect(
@@ -386,7 +388,7 @@ async fn grpc_unavailable_endpoint_fails() {
 
 #[tokio::test]
 async fn unknown_execution_id_fails_on_ws() {
-    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+    let (runner_url, task) = spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await).await;
     let (ws, _) = tokio_tungstenite::connect_async(format!(
         "{}/execute/does-not-exist/events",
         runner_url.replace("http", "ws")
@@ -412,7 +414,7 @@ async fn unknown_execution_id_fails_on_ws() {
 #[tokio::test]
 async fn failed_targets_produce_failed_event() {
     // Nothing listens on port 1
-    let (runner_url, task) = spawn_app(pharago_server::router()).await;
+    let (runner_url, task) = spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await).await;
     let client = reqwest::Client::new();
     let resp = client
         .post(format!("{runner_url}/execute"))
