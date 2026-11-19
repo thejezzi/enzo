@@ -4315,16 +4315,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
-name = "lua-formatters"
-version = "0.1.0"
-dependencies = [
- "mlua",
- "serde",
- "serde_json",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "lua-src"
 version = "551.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6103,6 +6093,17 @@ dependencies = [
  "tokio",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "pharago-scripting"
+version = "0.1.0"
+dependencies = [
+ "mlua",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "ts-rs",
 ]
 
 [[package]]
@@ -11794,11 +11795,11 @@ dependencies = [
  "eventsource-client",
  "http",
  "log 0.4.35",
- "lua-formatters",
  "md5",
  "mime_guess",
  "notify",
  "openssl-sys",
+ "pharago-scripting",
  "pretty_graphql",
  "r2d2",
  "r2d2_sqlite",
@@ -12349,6 +12350,7 @@ dependencies = [
 name = "yaak-rpc-schema"
 version = "0.0.0"
 dependencies = [
+ "pharago-scripting",
  "serde",
  "ts-rs",
  "yaak-git",

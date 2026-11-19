@@ -75,7 +75,7 @@ tokio-util = { version = "0.7", features = ["codec"] }
 ts-rs = { workspace = true }
 yaak-rpc = { workspace = true }
 yaak-rpc-schema = { workspace = true }
-lua-formatters = { path = "../../crates/lua-formatters" }
+pharago-scripting = { workspace = true }
 uuid = "1.12.1"
 yaak-api = { workspace = true }
 yaak-common = { workspace = true }

@@ -26,7 +26,7 @@ members = [
   "crates/yaak-tls",
   "crates/yaak-ws",
   "crates/yaak-wasm",
-  "crates/lua-formatters",
+  "crates/pharago-scripting",
   "crates/execution-core",
   "crates/yaak-api",
   "crates/yaak-proxy",
@@ -112,6 +112,7 @@ yaak-tls = { path = "crates/yaak-tls" }
 yaak-ws = { path = "crates/yaak-ws" }
 yaak-api = { path = "crates/yaak-api" }
 yaak-proxy = { path = "crates/yaak-proxy" }
+pharago-scripting = { path = "crates/pharago-scripting" }
 
 # Internal crates - proxy
 yaak-proxy-lib = { path = "crates-proxy/yaak-proxy-lib" }

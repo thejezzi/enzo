@@ -1,7 +1,7 @@
 import classNames from "classnames";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { getMimeTypeFromContentType, isJsonBody } from "../../lib/mimeType";
+import { getMimeTypeFromContentType } from "../../lib/mimeType";
 import { Banner } from "../Banner";
 import { CountBadge } from "../CountBadge";
 import type { DropdownItem } from "../Dropdown";
@@ -84,8 +84,6 @@ export interface HttpResponsePaneViewProps {
   onCopyBody?: () => void;
   /** Stop a request that's still being sent */
   onCancel?: () => void;
-  /** Show the Lua view-mode option for JSON bodies (pharago's Lua formatters) */
-  luaViewMode?: boolean;
   onCopyAsCurl?: () => void;
   /** Overrides the cookie counts the tab shows, when the app counts them its own way */
   cookieCounts?: { sent: number; received: number };
@@ -136,7 +134,6 @@ export function HttpResponsePaneView({
   onCopyBody,
   onCopyAsCurl,
   onCancel,
-  luaViewMode,
   cookieCounts: cookieCountsOverride,
   extraTabs,
   bodyTab,
@@ -153,8 +150,6 @@ export function HttpResponsePaneView({
   const { ErrorBoundary } = useEditorHost();
   const mimeType =
     response?.contentType == null ? null : getMimeTypeFromContentType(response.contentType).essence;
-  const bodyText = useBodyTextNullable(body);
-
   const cookieCounts = useMemo(() => {
     if (cookieCountsOverride != null) return cookieCountsOverride;
     if (response == null) return { sent: 0, received: 0 };
@@ -201,16 +196,12 @@ export function HttpResponsePaneView({
             value: RESPONSE_TAB_BODY,
             options: {
               value: viewMode,
-              onChange: (v: string | null) =>
-                onViewModeChange?.(v === "raw" ? "raw" : v === "lua" ? "lua" : "pretty"),
+              onChange: (v: string | null) => onViewModeChange?.(v === "raw" ? "raw" : "pretty"),
               items: [
                 { label: "Response", value: "pretty" },
                 ...(onViewModeChange == null || mimeType?.startsWith("image")
                   ? []
                   : [{ label: "Response (Raw)", shortLabel: "Raw", value: "raw" }]),
-                ...(luaViewMode && isJsonBody(mimeType, bodyText)
-                  ? [{ label: "Lua", value: "lua" }]
-                  : []),
               ],
               itemsAfter: itemsAfter.length > 0 ? itemsAfter : undefined,
             },
@@ -247,7 +238,6 @@ export function HttpResponsePaneView({
     ];
   }, [
     bodyTab,
-    bodyText,
     cookieCounts,
     extraTabs,
     mimeType,

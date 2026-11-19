@@ -1,4 +1,9 @@
--- Demo-Formatter für den viewer-demo Response-Viewer.
+-- Default pharago Scripts seed: the initial editor content and a runnable
+-- example. Two halves:
+--   1. register_formatter definitions (the classic formatters API, kept
+--      compatible for older scripts).
+--   2. pharago.hooks.on_render_response — the v1 hook that returns declarative
+--      contributions (annotations + sections) the host renders for you.
 -- Hinweis: Lua-Patterns kennen keine Alternation ('|'), daher werden
 -- disjunkte Feld-Suffixe ('_at$' oder 'date$' oder 'time$' usw.) in detect
 -- via field:find geprüft – je Konzept genau ein Formatter, Reihenfolge zählt.
@@ -62,3 +67,44 @@ pharago.register_formatter{
     return string.format('%.1f %s', v, units[i])
   end,
 }
+
+-- on_render_response: called by the host with a response context table
+--   { status, content_type, body_text, json = <parsed body or nil> }
+-- Return { annotations = [{path, text, tone}], sections = [{title, lines, severity}] }
+-- or nothing. The host renders the contributions; values are never replaced.
+pharago.hooks.on_render_response = function(response)
+  local annotations = {}
+
+  local function walk(value, path)
+    if type(value) == 'table' then
+      for k, v in pairs(value) do
+        local p = (path == '' and tostring(k)) or (path .. '.' .. tostring(k))
+        walk(v, p)
+      end
+    elseif type(value) == 'number' and pharago.util.is_epoch(value) then
+      table.insert(annotations, {
+        path = path,
+        text = pharago.util.epoch_to_iso(value),
+        tone = 'info',
+      })
+    end
+  end
+
+  if type(response.json) == 'table' then
+    walk(response.json, '')
+  end
+
+  local sections = {}
+  if #annotations > 0 then
+    table.insert(sections, {
+      title = 'Epoch fields (' .. #annotations .. ')',
+      lines = {
+        'The script annotated ' .. #annotations .. ' epoch field(s) as ISO-8601 UTC.',
+        'Values in the response body are never replaced.',
+      },
+      severity = 'info',
+    })
+  end
+
+  return { annotations = annotations, sections = sections }
+end

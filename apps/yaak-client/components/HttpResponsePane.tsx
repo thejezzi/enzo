@@ -8,7 +8,6 @@ import {
   type ResponseTextViewerExtras,
   type TextFilterApi,
   Tooltip,
-  useBodyTextNullable,
   VStack,
 } from "@yaakapp-internal/ui";
 import type { CSSProperties } from "react";
@@ -24,7 +23,6 @@ import { useSaveResponse } from "../hooks/useSaveResponse";
 import { useServerExecutionEvents } from "../hooks/useServerExecutionEvents";
 import { useTimelineViewMode } from "../hooks/useTimelineViewMode";
 import { httpResponseToView } from "../lib/httpViews";
-import { isJsonBody } from "@yaakapp-internal/ui/mimeType";
 import { getCookieCounts } from "../lib/model_util";
 import { CopyButton } from "./CopyButton";
 import { HotkeyList } from "./core/HotkeyList";
@@ -34,7 +32,6 @@ import { HttpResponseTimeline } from "./HttpResponseTimeline";
 import { ServerEventsTimeline } from "./ServerEventsTimeline";
 import { RecentHttpResponsesDropdown } from "./RecentHttpResponsesDropdown";
 import { EventStreamViewer } from "./responseViewers/EventStreamViewer";
-import { LuaBodyViewer } from "./responseViewers/LuaBodyViewer";
 import { RecentFiltersDropdown } from "./responseViewers/RecentFiltersDropdown";
 
 interface Props {
@@ -120,28 +117,15 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
     timelineViewMode,
   ]);
 
-  // JSON by MIME essence or by the body parsing, so JSON sent as text/plain (or with no content
-  // type) still gets the Lua view; the body text loads async, null until then
-  const bodyText = useBodyTextNullable(body);
-  const responseIsJson = useMemo(
-    () => isJsonBody(responseView?.contentType ?? null, bodyText),
-    [responseView?.contentType, bodyText],
-  );
-
   const renderBodyViewer = useCallback(
-    ({ mimeType, viewMode, body }: HostBodyViewerArgs) => {
+    ({ mimeType, viewMode }: HostBodyViewerArgs) => {
       if (activeResponse == null) return null;
       if (mimeType?.match(/^text\/event-stream/i) && viewMode === "pretty") {
         return <EventStreamViewer response={activeResponse} />;
       }
-      // responseIsJson is isJsonBody(contentType, bodyText): the same check that gates the
-      // dropdown's Lua entry, since `body` here is the loader, not the text
-      if (viewMode === "lua" && responseIsJson) {
-        return <LuaBodyViewer response={activeResponse} body={body} />;
-      }
       return null;
     },
-    [activeResponse, responseIsJson],
+    [activeResponse],
   );
 
   return (
@@ -162,7 +146,6 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
       onCancel={cancel.mutate}
       cookieCounts={cookieCounts}
       extraTabs={extraTabs}
-      luaViewMode={responseIsJson}
       textViewer={textViewer}
       renderBodyViewer={renderBodyViewer}
       renderCopyButton={renderCopyButton}

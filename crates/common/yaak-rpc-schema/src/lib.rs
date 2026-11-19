@@ -10,6 +10,7 @@
 //! and the few response types declared here (rather than in an engine crate)
 //! are too. Command *bodies* live with the host that runs them.
 
+use pharago_scripting::{ScriptRunResult, ScriptValidateResult};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -210,11 +211,24 @@ pub struct CmdFormatJsonReq {
     pub text: String,
 }
 
+/// Request for the pharago Scripts engine: run one hook on one script.
 #[derive(Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "gen_rpc.ts")]
-pub struct CmdLuaFormatJsonReq {
-    pub text: String,
+pub struct ScriptRunReq {
+    pub hook: String,
+    /// JSON-encoded hook context, e.g. the response context for
+    /// `on_render_response` ({status, content_type, body_text}).
+    pub context_json: String,
+    pub script_text: String,
+}
+
+/// Request for the pharago Scripts engine: compile-only syntax check.
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gen_rpc.ts")]
+pub struct ScriptValidateReq {
+    pub script_text: String,
 }
 
 /// Request for the browser-based runner login: which runner to authenticate against.
@@ -1002,7 +1016,8 @@ macro_rules! with_commands {
     cmd_restart(CmdRestartReq) -> (),
     cmd_send_ephemeral_request(CmdSendEphemeralRequestReq) -> EphemeralHttpResponse,
     cmd_format_json(CmdFormatJsonReq) -> String,
-    cmd_lua_format_json(CmdLuaFormatJsonReq) -> String,
+    script_run(ScriptRunReq) -> ScriptRunResult,
+    script_validate(ScriptValidateReq) -> ScriptValidateResult,
     cmd_pharago_login(CmdPharagoLoginReq) -> PharagoLoginResult,
     cmd_format_graphql(CmdFormatGraphqlReq) -> String,
     cmd_http_response_body(CmdHttpResponseBodyReq) -> FilterResponse,

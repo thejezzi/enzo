@@ -20,6 +20,7 @@ use crate::error::Result;
 use crate::notifications::YaakNotifier;
 use crate::updates::YaakUpdater;
 use log::warn;
+use pharago_scripting::{ScriptRunResult, ScriptValidateResult};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -478,15 +479,29 @@ async fn cmd_format_json<R: Runtime>(ctx: ClientCtx<R>, req: CmdFormatJsonReq) -
     Ok(yaak_commands::data::cmd_format_json(ctx, req).await?)
 }
 
-async fn cmd_lua_format_json<R: Runtime>(
+async fn script_run<R: Runtime>(
     _ctx: ClientCtx<R>,
-    req: CmdLuaFormatJsonReq,
-) -> Result<String> {
-    // The engine runs on its own thread; keep it off the async runtime
-    let input = req.text.clone();
-    Ok(tokio::task::spawn_blocking(move || crate::lua_formatters::format_json(&input))
-        .await
-        .unwrap_or(req.text))
+    req: ScriptRunReq,
+) -> Result<ScriptRunResult> {
+    // The engine runs on its own dedicated thread; keep it off the async runtime
+    let ScriptRunReq { hook, context_json, script_text } = req;
+    Ok(tokio::task::spawn_blocking(move || {
+        crate::scripts::run_script(&hook, &context_json, &script_text)
+    })
+    .await
+    .unwrap_or_else(|e| ScriptRunResult {
+        contributions_json: "{}".to_string(),
+        console: vec![],
+        error: Some(e.to_string()),
+        duration_ms: 0,
+    }))
+}
+
+async fn script_validate<R: Runtime>(
+    _ctx: ClientCtx<R>,
+    req: ScriptValidateReq,
+) -> Result<ScriptValidateResult> {
+    Ok(crate::scripts::validate_script(&req.script_text))
 }
 
 async fn cmd_pharago_login<R: Runtime>(
