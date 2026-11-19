@@ -42,12 +42,25 @@ if (clang == null) {
   return;
 }
 
-// llvm-ar lives next to clang in every LLVM distribution
-const ar = path.join(path.dirname(clang), "llvm-ar");
+// llvm-ar lives next to clang in every LLVM distribution. Apple's clang also
+// emits wasm32, but Apple's ar cannot archive wasm objects (it empties the
+// archive, and SQLite links with undefined symbols), so when there is no LLVM
+// ar beside the chosen clang, fall back to the one rustup's llvm-tools
+// component ships (`rustup component add llvm-tools`).
+let ar = path.join(path.dirname(clang), "llvm-ar");
 
 // Remap machine-specific paths that rustc embeds into the binary (panic
 // location strings), so builds are reproducible across machines
 const sysroot = execSync("rustc --print sysroot").toString().trim();
+if (!fs.existsSync(ar)) {
+  for (const host of fs.readdirSync(path.join(sysroot, "lib", "rustlib"))) {
+    const candidate = path.join(sysroot, "lib", "rustlib", host, "bin", "llvm-ar");
+    if (fs.existsSync(candidate)) {
+      ar = candidate;
+      break;
+    }
+  }
+}
 const cargoHome = process.env.CARGO_HOME ?? path.join(os.homedir(), ".cargo");
 
 execSync("wasm-pack build --target bundler", {
