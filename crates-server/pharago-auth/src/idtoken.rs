@@ -23,6 +23,7 @@ pub struct Jwk {
     #[serde(default)]
     pub alg: Option<String>,
     #[serde(default)]
+    #[serde(rename = "use")]
     pub use_: Option<String>,
     pub n: String,
     pub e: String,
@@ -98,18 +99,32 @@ impl JwksCache {
 
     /// Look up the signing key for `kid`, fetching/refreshing the JWKS as
     /// needed (exactly one refresh attempt on a miss).
-    pub async fn verifying_jwk(&self, kid: &str) -> Result<Jwk, AuthError> {
+    pub async fn verifying_jwk(&self, kid: Option<&str>) -> Result<Jwk, AuthError> {
         let mut cached = self.keys.lock().await;
-        if let Some(k) = cached
-            .as_ref()
-            .and_then(|jwks| jwks.keys.iter().find(|k| k.kid.as_deref() == Some(kid)))
-        {
+        if let Some(k) = cached.as_ref().and_then(|jwks| select_jwk(&jwks.keys, kid)) {
             return Ok(k.clone());
         }
         let fresh = self.fetch().await?;
-        let found = fresh.keys.iter().find(|k| k.kid.as_deref() == Some(kid)).cloned();
+        let found = select_jwk(&fresh.keys, kid).cloned();
         *cached = Some(fresh);
-        found.ok_or_else(|| AuthError::UnknownKid(kid.to_string()))
+        found.ok_or_else(|| AuthError::UnknownKid(kid.unwrap_or("(no kid)").to_string()))
+    }
+}
+
+/// RFC 7517 §4.5 fallback: a token without `kid` is only accepted when the
+/// JWKS contains exactly one RSA key; otherwise the match is ambiguous and
+/// rejected.
+fn select_jwk<'a>(keys: &'a [Jwk], kid: Option<&str>) -> Option<&'a Jwk> {
+    match kid {
+        Some(kid) => keys.iter().find(|k| k.kid.as_deref() == Some(kid)),
+        None => {
+            let mut rsa = keys.iter().filter(|k| k.kty == "RSA");
+            let (only, empty) = (rsa.next(), rsa.next());
+            match (only, empty) {
+                (Some(k), None) => Some(k),
+                _ => None,
+            }
+        }
     }
 }
 
@@ -159,8 +174,7 @@ pub async fn validate_id_token(
     if header.alg != "RS256" {
         return Err(AuthError::UnsupportedAlgorithm(header.alg));
     }
-    let kid = header.kid.clone().unwrap_or_default();
-    let jwk = jwks.verifying_jwk(&kid).await?;
+    let jwk = jwks.verifying_jwk(header.kid.as_deref()).await?;
     if jwk.alg.as_deref().is_some_and(|a| a != "RS256") {
         return Err(AuthError::UnsupportedAlgorithm(jwk.alg.unwrap()));
     }
@@ -192,4 +206,47 @@ pub async fn validate_id_token(
         return Err(AuthError::ClaimMismatch("nonce: no match".into()));
     }
     Ok(claims)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn jwk(kid: Option<&str>, kty: &str) -> Jwk {
+        Jwk {
+            kty: kty.to_string(),
+            kid: kid.map(str::to_string),
+            alg: Some("RS256".into()),
+            use_: Some("sig".into()),
+            n: "n".into(),
+            e: "AQAB".into(),
+        }
+    }
+
+    #[test]
+    fn kidless_selection_requires_exactly_one_rsa_key() {
+        // RFC 7517 §4.5: exactly one RSA key -> acceptable without kid.
+        let single = [jwk(Some("k1"), "RSA")];
+        assert_eq!(select_jwk(&single, None).map(|k| k.kid.as_deref()), Some(Some("k1")));
+
+        // Multiple RSA keys -> ambiguous, rejected.
+        let two = [jwk(Some("k1"), "RSA"), jwk(Some("k2"), "RSA")];
+        assert!(select_jwk(&two, None).is_none());
+
+        // One RSA + one EC -> the single RSA key is still unambiguous for
+        // an RS256 token.
+        let mixed = [jwk(Some("k1"), "RSA"), jwk(Some("k2"), "EC")];
+        assert_eq!(select_jwk(&mixed, None).map(|k| k.kid.as_deref()), Some(Some("k1")));
+
+        // Explicit kid always matches by kid, regardless of count.
+        assert_eq!(select_jwk(&two, Some("k2")).map(|k| k.kid.as_deref()), Some(Some("k2")));
+        assert!(select_jwk(&two, Some("missing")).is_none());
+
+        // use_/alg stay deserializable after the serde rename ("use" is a
+        // JSON keyword-mapped field).
+        let raw = serde_json::json!({"kty": "RSA", "use": "sig", "n": "n", "e": "AQAB"});
+        let parsed: Jwk = serde_json::from_value(raw).unwrap();
+        assert_eq!(parsed.use_.as_deref(), Some("sig"));
+        assert_eq!(serde_json::to_value(&parsed).unwrap()["use"], "sig");
+    }
 }

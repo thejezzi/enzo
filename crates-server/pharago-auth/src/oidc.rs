@@ -7,6 +7,26 @@ use crate::idtoken::{IdClaims, JwksCache, TokenExpectations, validate_id_token};
 use crate::pkce::challenge_s256;
 use serde::Deserialize;
 
+/// Turns a token-endpoint error response into a message that carries the
+/// OAuth error (`error` / `error_description`) when the body is JSON, or the
+/// raw body otherwise.
+fn describe_oauth_error(status: reqwest::StatusCode, body: &str) -> String {
+    if let Ok(v) = serde_json::from_str::<serde_json::Value>(body) {
+        if let Some(error) = v["error"].as_str() {
+            return match v["error_description"].as_str() {
+                Some(desc) => format!("token endpoint returned {status}: {error}: {desc}"),
+                None => format!("token endpoint returned {status}: {error}"),
+            };
+        }
+    }
+    let body = body.trim();
+    if body.is_empty() {
+        format!("token endpoint returned {status}")
+    } else {
+        format!("token endpoint returned {status}: {body}")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct OidcClientConfig {
     pub issuer: String,
@@ -92,7 +112,8 @@ impl OidcClient {
     }
 
     /// Exchange an authorization code (plus its PKCE verifier) for tokens at
-    /// the token endpoint.
+    /// the token endpoint. A 4xx/5xx answer is reported with the OAuth error
+    /// body (e.g. `invalid_grant`) so callers see why the exchange failed.
     pub async fn exchange_code(
         &self,
         code: &str,
@@ -109,8 +130,12 @@ impl OidcClient {
                 ("code_verifier", code_verifier),
             ])
             .send()
-            .await?
-            .error_for_status()?;
+            .await?;
+        let status = resp.status();
+        if status.is_client_error() || status.is_server_error() {
+            let body = resp.text().await.unwrap_or_default();
+            return Err(AuthError::TokenExchange(describe_oauth_error(status, &body)));
+        }
         Ok(resp.json().await?)
     }
 

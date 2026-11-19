@@ -216,8 +216,10 @@ async fn wrong_nonce_is_rejected_and_verifier_must_match() {
     let err = client.validate_id_token(&id_token, "other-nonce").await.unwrap_err();
     assert!(matches!(err, AuthError::ClaimMismatch(_)), "got: {err:?}");
 
-    // The same code cannot be replayed (single use).
-    assert!(client.exchange_code(&code, &verifier).await.is_err());
+    // The same code cannot be replayed (single use); the error carries the
+    // provider's OAuth error body.
+    let err = client.exchange_code(&code, &verifier).await.unwrap_err();
+    assert!(err.to_string().contains("invalid_grant"), "got: {err}");
 }
 
 #[tokio::test]
