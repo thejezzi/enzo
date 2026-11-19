@@ -217,6 +217,34 @@ pub struct CmdLuaFormatJsonReq {
     pub text: String,
 }
 
+/// Request for the browser-based runner login: which runner to authenticate against.
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gen_rpc.ts")]
+pub struct CmdPharagoLoginReq {
+    pub runner_url: String,
+}
+
+/// The authenticated runner user, as the runner's `/auth/callback` reports it.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "gen_rpc.ts")]
+pub struct PharagoUser {
+    pub id: String,
+    pub email: String,
+    pub role: String,
+}
+
+/// Outcome of the browser-based runner login: the bearer token for the runner
+/// plus the user it authenticated, so the UI can show who is signed in.
+#[derive(Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gen_rpc.ts")]
+pub struct PharagoLoginResult {
+    pub token: String,
+    pub expires_at: Option<String>,
+    pub user: PharagoUser,
+}
+
 #[derive(Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "gen_rpc.ts")]
@@ -975,6 +1003,7 @@ macro_rules! with_commands {
     cmd_send_ephemeral_request(CmdSendEphemeralRequestReq) -> EphemeralHttpResponse,
     cmd_format_json(CmdFormatJsonReq) -> String,
     cmd_lua_format_json(CmdLuaFormatJsonReq) -> String,
+    cmd_pharago_login(CmdPharagoLoginReq) -> PharagoLoginResult,
     cmd_format_graphql(CmdFormatGraphqlReq) -> String,
     cmd_http_response_body(CmdHttpResponseBodyReq) -> FilterResponse,
     cmd_http_response_body_path(CmdHttpResponseBodyPathReq) -> Option<String>,
