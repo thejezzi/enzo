@@ -1,0 +1,31 @@
+[package]
+name = "pharago-auth"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "pharago auth foundation: OIDC (Authorization Code + PKCE), ID-token validation, sessions, roles, and the users/sessions/workspaces/memberships schema"
+
+[dependencies]
+base64 = "0.22.1"
+chrono = { workspace = true }
+hex = { workspace = true }
+log = { workspace = true }
+# Must match the num-bigint-dig version rsa links so BigUint types unify.
+num-bigint-dig = "0.8"
+# sha2 0.10 (not the workspace 0.11): rsa 0.9's SigningKey/VerifyingKey are
+# generic over its own sha2, keeping a single sha2 version per concept here.
+rand = "0.8"
+reqwest = { workspace = true, features = ["json", "form"] }
+tokio = { workspace = true, features = ["sync"] }
+rsa = { version = "0.9", features = ["sha2"] }
+rusqlite = { version = "0.38", features = ["bundled"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = "0.10.9"
+thiserror = { workspace = true }
+url = "2"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+pharago-test-oidc = { path = "../pharago-test-oidc" }
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

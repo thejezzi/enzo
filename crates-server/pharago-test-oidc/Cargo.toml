@@ -1,0 +1,29 @@
+[package]
+name = "pharago-test-oidc"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Minimal local OIDC provider (Authorization Code + PKCE, RS256) for pharago end-to-end auth tests; NOT for production use"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "pharago-test-oidc"
+path = "src/main.rs"
+
+[dependencies]
+axum = "0.7"
+base64 = "0.22.1"
+chrono = { workspace = true }
+env_logger = "0.11"
+log = { workspace = true }
+rand = "0.8"
+rsa = { version = "0.9", features = ["sha2"] }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = "0.10.9"
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "signal"] }
+
+[dev-dependencies]
+reqwest = { workspace = true, features = ["json"] }

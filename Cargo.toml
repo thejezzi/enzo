@@ -36,6 +36,9 @@ members = [
   "crates-server/yaak-web",
   "crates-server/pharago-server",
   "crates-server/yaak-playground",
+  # pharago auth foundation (OIDC + sessions + schema, plus local test provider)
+  "crates-server/pharago-auth",
+  "crates-server/pharago-test-oidc",
   # CLI crates
   "crates-cli/yaak-cli",
   # Tauri-specific crates
