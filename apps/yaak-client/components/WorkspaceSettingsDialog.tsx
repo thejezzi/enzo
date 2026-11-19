@@ -20,6 +20,8 @@ import { deleteModelWithConfirm } from "../lib/deleteModelWithConfirm";
 import { showDialog } from "../lib/dialog";
 import { router } from "../lib/router";
 import { rpc } from "../lib/rpc";
+import { showToast } from "../lib/toast";
+import type { PharagoLoginResult } from "@yaakapp-internal/rpc-schema";
 import { CopyIconButton } from "./CopyIconButton";
 import { Button } from "./core/Button";
 import { PlainInput } from "./core/PlainInput";
@@ -68,6 +70,54 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
   const serverExec = serverExecValue ?? {
     runOnServer: false,
     runnerUrl: "http://127.0.0.1:24080",
+  };
+  const [signingIn, setSigningIn] = useState(false);
+
+  const signInWithBrowser = async () => {
+    setSigningIn(true);
+    try {
+      const result = await rpc<PharagoLoginResult>("cmd_pharago_login", {
+        runnerUrl: serverExec.runnerUrl,
+      });
+      await setServerExecutionSettings(workspaceId, {
+        ...serverExec,
+        runnerToken: result.token,
+        runnerUser: result.user,
+      });
+      showToast({
+        id: "pharago-login",
+        color: "success",
+        message: `Signed in as ${result.user.email}`,
+      });
+    } catch (err) {
+      showToast({
+        id: "pharago-login",
+        color: "danger",
+        message: `Sign-in failed: ${String(err)}`,
+      });
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const signOut = () => {
+    const { runnerToken, runnerUrl } = serverExec;
+    fireAndForget(
+      setServerExecutionSettings(workspaceId, {
+        ...serverExec,
+        runnerToken: undefined,
+        runnerUser: undefined,
+      }),
+    );
+    // Tell the runner to drop the session, but don't block sign-out on it
+    if (runnerToken) {
+      fireAndForget(
+        fetch(`${runnerUrl}/auth/logout`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${runnerToken}` },
+        }).catch(() => {}),
+      );
+    }
   };
 
   if (workspace == null) {
@@ -185,6 +235,25 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
                   )
                 }
               />
+              {serverExec.runnerToken == null ? (
+                <Button
+                  onClick={() => fireAndForget(signInWithBrowser())}
+                  variant="border"
+                  size="xs"
+                  disabled={signingIn}
+                >
+                  Sign in with browser
+                </Button>
+              ) : serverExec.runnerUser != null ? (
+                <HStack alignItems="center" space={2}>
+                  <span className="text-sm text-secondary">
+                    Signed in as {serverExec.runnerUser.email} ({serverExec.runnerUser.role})
+                  </span>
+                  <Button onClick={signOut} variant="border" size="xs">
+                    Sign out
+                  </Button>
+                </HStack>
+              ) : null}
             </div>
           </SettingsSection>
           <ModelSettingsEditor model={workspace} showSectionTitles />
