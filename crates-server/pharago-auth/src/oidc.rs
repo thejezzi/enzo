@@ -1,0 +1,122 @@
+//! OIDC client: discovery, authorize-URL building (Authorization Code +
+//! PKCE S256), token exchange, and ID-token validation.
+
+use crate::discovery::{DiscoveryDoc, fetch_discovery};
+use crate::error::AuthError;
+use crate::idtoken::{IdClaims, JwksCache, TokenExpectations, validate_id_token};
+use crate::pkce::challenge_s256;
+use serde::Deserialize;
+
+#[derive(Debug, Clone)]
+pub struct OidcClientConfig {
+    pub issuer: String,
+    pub client_id: String,
+    pub redirect_uri: String,
+    pub scopes: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct TokenResponse {
+    pub access_token: String,
+    #[serde(default)]
+    pub id_token: Option<String>,
+    #[serde(default)]
+    pub token_type: Option<String>,
+    #[serde(default)]
+    pub expires_in: Option<i64>,
+}
+
+/// OIDC relying-party client bound to one issuer + client. Fetches discovery
+/// on construction and keeps the JWKS cache for ID-token validation.
+pub struct OidcClient {
+    http: reqwest::Client,
+    issuer: String,
+    client_id: String,
+    redirect_uri: String,
+    scope: String,
+    endpoints: DiscoveryDoc,
+    jwks: JwksCache,
+}
+
+impl OidcClient {
+    pub async fn new(http: reqwest::Client, config: OidcClientConfig) -> Result<Self, AuthError> {
+        let endpoints = fetch_discovery(&http, &config.issuer).await?;
+        let jwks = JwksCache::new(http.clone(), endpoints.jwks_uri.clone());
+        Ok(Self {
+            scope: {
+                let mut s = config.scopes.clone();
+                if !s.iter().any(|sc| sc == "openid") {
+                    s.push("openid".to_string());
+                }
+                s.join(" ")
+            },
+            issuer: config.issuer,
+            client_id: config.client_id,
+            redirect_uri: config.redirect_uri,
+            http,
+            endpoints,
+            jwks,
+        })
+    }
+
+    pub fn issuer(&self) -> &str {
+        &self.issuer
+    }
+
+    pub fn jwks_cache(&self) -> &JwksCache {
+        &self.jwks
+    }
+
+    /// Build the authorization redirect URL with PKCE S256
+    /// (response_type=code, client_id, redirect_uri, scope, state, nonce).
+    pub fn authorize_url(&self, state: &str, nonce: &str, code_verifier: &str) -> Result<String, AuthError> {
+        let mut url = url::Url::parse(&self.endpoints.authorization_endpoint)
+            .map_err(|e| AuthError::Discovery(format!("bad authorization_endpoint: {e}")))?;
+        {
+            let mut q = url.query_pairs_mut();
+            q.append_pair("response_type", "code");
+            q.append_pair("client_id", &self.client_id);
+            q.append_pair("redirect_uri", &self.redirect_uri);
+            q.append_pair("scope", &self.scope);
+            q.append_pair("state", state);
+            q.append_pair("nonce", nonce);
+            q.append_pair("code_challenge", &challenge_s256(code_verifier));
+            q.append_pair("code_challenge_method", "S256");
+        }
+        Ok(url.to_string())
+    }
+
+    /// Exchange an authorization code (plus its PKCE verifier) for tokens at
+    /// the token endpoint.
+    pub async fn exchange_code(&self, code: &str, code_verifier: &str) -> Result<TokenResponse, AuthError> {
+        let resp = self
+            .http
+            .post(&self.endpoints.token_endpoint)
+            .form(&[
+                ("grant_type", "authorization_code"),
+                ("code", code),
+                ("redirect_uri", self.redirect_uri.as_str()),
+                ("client_id", self.client_id.as_str()),
+                ("code_verifier", code_verifier),
+            ])
+            .send()
+            .await?
+            .error_for_status()?;
+        Ok(resp.json().await?)
+    }
+
+    /// Validate an ID token issued by this client's provider: RS256 via
+    /// JWKS, then iss / aud (this client) / exp / nonce checks.
+    pub async fn validate_id_token(&self, token: &str, nonce: &str) -> Result<IdClaims, AuthError> {
+        validate_id_token(
+            &self.jwks,
+            token,
+            &TokenExpectations {
+                issuer: self.issuer.clone(),
+                audience: self.client_id.clone(),
+                nonce: nonce.to_string(),
+            },
+        )
+        .await
+    }
+}
