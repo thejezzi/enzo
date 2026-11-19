@@ -32,6 +32,10 @@ export function getServerExecutionSettings(workspaceId: string): ServerExecSetti
       typeof value.runnerUrl === "string" && value.runnerUrl.trim() !== ""
         ? value.runnerUrl
         : DEFAULT_SERVER_EXEC_SETTINGS.runnerUrl,
+    runnerToken:
+      typeof value.runnerToken === "string" && value.runnerToken !== ""
+        ? value.runnerToken
+        : undefined,
   };
 }
 
