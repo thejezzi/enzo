@@ -428,7 +428,7 @@ export function computeInheritedHeaders(
  * the send mutation).
  */
 /** Validates and normalizes the runner base URL (trailing slash stripped). */
-function parseRunnerBase(runnerUrl: string): URL {
+export function parseRunnerBase(runnerUrl: string): URL {
   const base = runnerUrl.trim().replace(/\/+$/, "");
   const parsedRunner = safeParseUrl(base);
   if (parsedRunner == null) {

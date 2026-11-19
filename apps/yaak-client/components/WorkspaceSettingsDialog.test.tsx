@@ -13,6 +13,11 @@ const mocks = vi.hoisted(() => ({
   deleteModelWithConfirm: vi.fn<(model: unknown) => Promise<boolean>>(),
   setServerExecutionSettings: vi.fn<(workspaceId: string, value: unknown) => Promise<void>>(),
   showToast: vi.fn(),
+  listServerWorkspaces: vi.fn<(opts: unknown) => Promise<unknown[]>>(),
+  createServerWorkspace: vi.fn<(opts: unknown) => Promise<unknown>>(),
+  listMembers: vi.fn<(opts: unknown) => Promise<unknown[]>>(),
+  addMember: vi.fn<(opts: unknown) => Promise<unknown>>(),
+  removeMember: vi.fn<(opts: unknown) => Promise<void>>(),
   // Mutable so tests can shape what useServerExecutionSettings reports
   serverExec: { value: { runOnServer: false, runnerUrl: "http://127.0.0.1:24080" } as unknown },
   workspace: {
@@ -46,6 +51,7 @@ vi.mock("@yaakapp-internal/ui", () => ({
   Checkbox: ({ title }: { title: ReactNode }) => <label>{title}</label>,
   CountBadge: () => null,
   HStack: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  Icon: () => null,
   InlineCode: ({ children }: { children: ReactNode }) => <code>{children}</code>,
 }));
 vi.mock("../hooks/useAuthTab", () => ({ useAuthTab: () => [] }));
@@ -56,6 +62,15 @@ vi.mock("../hooks/useServerExecutionSettings", () => ({
   useServerExecutionSettings: () => ({ value: mocks.serverExec.value }),
 }));
 vi.mock("../lib/toast", () => ({ showToast: mocks.showToast, showErrorToast: vi.fn() }));
+vi.mock("../lib/serverWorkspaces", () => ({
+  listServerWorkspaces: mocks.listServerWorkspaces,
+  createServerWorkspace: mocks.createServerWorkspace,
+  listMembers: mocks.listMembers,
+  addMember: mocks.addMember,
+  removeMember: mocks.removeMember,
+  // Distinct per role is enough; tests only check the badge text
+  workspaceRoleColor: (role: string) => role,
+}));
 vi.mock("../lib/deleteModelWithConfirm", () => ({
   deleteModelWithConfirm: mocks.deleteModelWithConfirm,
 }));
@@ -71,8 +86,41 @@ vi.mock("./core/Button", () => ({
   ),
 }));
 vi.mock("./core/PlainInput", () => ({
-  PlainInput: ({ label, defaultValue }: { label: string; defaultValue: string }) => (
-    <input aria-label={label} defaultValue={defaultValue} />
+  PlainInput: ({
+    label,
+    defaultValue,
+    onChange,
+  }: {
+    label: string;
+    defaultValue: string;
+    onChange?: (value: string) => void;
+  }) => (
+    <input
+      aria-label={label}
+      defaultValue={defaultValue}
+      onChange={(e) => onChange?.((e.target as HTMLInputElement).value)}
+    />
+  ),
+}));
+vi.mock("./core/Select", () => ({
+  Select: ({
+    label,
+    value,
+    options,
+    onChange,
+  }: {
+    label: string;
+    value: string;
+    options: { label: string; value: string }[];
+    onChange: (value: string) => void;
+  }) => (
+    <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   ),
 }));
 vi.mock("./core/SettingRow", () => ({
@@ -116,6 +164,11 @@ beforeEach(() => {
   mocks.mergeModelsInStore.mockImplementation((_model: string, models: WorkspaceMeta[]) =>
     store.set(metasAtom, (prev) => [...prev, ...models]),
   );
+  // Team-tab defaults: quiet, empty server workspace list
+  mocks.listServerWorkspaces.mockResolvedValue([]);
+  mocks.listMembers.mockResolvedValue([]);
+  // Team-tab tests don't care about the meta load; meta-focused tests override this
+  mocks.rpc.mockResolvedValue(workspaceMeta);
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   host = document.createElement("div");
   document.body.append(host);
@@ -272,4 +325,206 @@ test("a manually set runner token without a user hides the sign-in row but keeps
   expect(buttonByText("Sign in with browser")).toBeUndefined();
   expect(host.textContent).not.toContain("Signed in as");
   expect(tab("settings").querySelector('input[aria-label="Runner token"]')).not.toBeNull();
+});
+
+// ---------------------------------------------------------------------------
+// Team tab (server workspaces)
+// ---------------------------------------------------------------------------
+
+// React's value tracker records direct .value writes, so set values through
+// the native prototype setter before dispatching, or onChange never fires.
+function nativeValue<T extends HTMLInputElement | HTMLSelectElement>(el: T, value: string): void {
+  const proto =
+    el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, "value")?.set?.call(el, value);
+}
+
+async function setInput(team: Element, label: string, value: string) {
+  const input = team.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+  if (input == null) throw new Error(`No input ${label}`);
+  await act(async () => {
+    nativeValue(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+}
+
+test("without a runner token the Team tab points to the sign-in and never calls the runner", async () => {
+  mocks.serverExec.value = { runOnServer: false, runnerUrl: "http://runner:1" };
+  await render();
+
+  const team = tab("team");
+  expect(team.textContent).toContain("Sign in with the browser");
+  expect(buttonByText("Go to sign-in")).toBeDefined();
+  expect(mocks.listServerWorkspaces).not.toHaveBeenCalled();
+});
+
+test("with a token the Team tab lists server workspaces with role badges", async () => {
+  mocks.serverExec.value = {
+    runOnServer: false,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+  };
+  mocks.listServerWorkspaces.mockResolvedValue([
+    { id: "sw_1", name: "Core", role: "admin" },
+    { id: "sw_2", name: "Edge", role: "viewer" },
+  ]);
+  await render();
+
+  const team = tab("team");
+  expect(mocks.listServerWorkspaces).toHaveBeenCalledWith({
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+  });
+  expect(team.textContent).toContain("Core");
+  expect(team.textContent).toContain("Edge");
+  expect(team.textContent).toContain("admin");
+  expect(team.textContent).toContain("viewer");
+});
+
+test("an empty server workspace list shows the empty state, a failure the error", async () => {
+  mocks.serverExec.value = {
+    runOnServer: false,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+  };
+  mocks.listServerWorkspaces.mockResolvedValue([]);
+  await render();
+  expect(tab("team").textContent).toContain("No workspaces yet");
+});
+
+test("a failing server workspace list shows the error inline", async () => {
+  mocks.serverExec.value = {
+    runOnServer: false,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+  };
+  mocks.listServerWorkspaces.mockRejectedValue(new Error("401: token expired"));
+  await render();
+
+  const banner = tab("team").querySelector('[role="alert"]');
+  expect(banner?.textContent).toContain("token expired");
+});
+
+test("the Team tab creates a workspace and reloads the list", async () => {
+  mocks.serverExec.value = {
+    runOnServer: false,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+  };
+  mocks.createServerWorkspace.mockResolvedValue({ id: "sw_new", name: "Team X", role: "admin" });
+  await render();
+  const team = tab("team");
+
+  await setInput(team, "New workspace name", "Team X");
+  await act(async () => buttonByText("Create workspace")?.click());
+
+  expect(mocks.createServerWorkspace).toHaveBeenCalledWith({
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+    name: "Team X",
+  });
+  expect(mocks.showToast).toHaveBeenCalledWith(
+    expect.objectContaining({ color: "success", message: "Created workspace Team X" }),
+  );
+  // The initial load plus one reload after the create
+  expect(mocks.listServerWorkspaces).toHaveBeenCalledTimes(2);
+});
+
+test("a failed create shows a danger toast with the server's message", async () => {
+  mocks.serverExec.value = {
+    runOnServer: false,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+  };
+  mocks.createServerWorkspace.mockRejectedValue(new Error("400: workspace name must not be empty"));
+  await render();
+  const team = tab("team");
+
+  await setInput(team, "New workspace name", "Bad");
+  await act(async () => buttonByText("Create workspace")?.click());
+
+  expect(mocks.showToast).toHaveBeenCalledWith(
+    expect.objectContaining({
+      color: "danger",
+      message: expect.stringContaining("workspace name must not be empty"),
+    }),
+  );
+});
+
+async function expandWorkspace(name: string) {
+  const header = Array.from(host.querySelectorAll("button")).find((b) =>
+    b.textContent?.includes(name),
+  );
+  if (header == null) throw new Error(`No workspace row ${name}`);
+  await act(async () => header.click());
+}
+
+test("as workspace admin, members are listed, added, and removed", async () => {
+  mocks.serverExec.value = {
+    runOnServer: false,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+  };
+  mocks.listServerWorkspaces.mockResolvedValue([{ id: "sw_1", name: "Core", role: "admin" }]);
+  mocks.listMembers.mockResolvedValue([{ id: "us_1", email: "a@b.c", name: null, role: "editor" }]);
+  mocks.addMember.mockResolvedValue({ id: "us_2", email: "b@c.d", name: null, role: "runner" });
+  await render();
+
+  await expandWorkspace("Core");
+  expect(mocks.listMembers).toHaveBeenCalledWith({
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+    workspaceId: "sw_1",
+  });
+  const team = tab("team");
+  expect(team.textContent).toContain("a@b.c");
+  expect(team.textContent).toContain("editor");
+
+  await setInput(team, "Member email", "b@c.d");
+  const roleSelect = team.querySelector<HTMLSelectElement>('select[aria-label="Member role"]');
+  if (roleSelect) {
+    await act(async () => {
+      nativeValue(roleSelect, "runner");
+      roleSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+  }
+  await act(async () => buttonByText("Add member")?.click());
+
+  expect(mocks.addMember).toHaveBeenCalledWith({
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+    workspaceId: "sw_1",
+    email: "b@c.d",
+    role: "runner",
+  });
+  expect(mocks.showToast).toHaveBeenCalledWith(
+    expect.objectContaining({ color: "success", message: "Added b@c.d as runner" }),
+  );
+
+  await act(async () => buttonByText("Remove")?.click());
+  expect(mocks.removeMember).toHaveBeenCalledWith({
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+    workspaceId: "sw_1",
+    userId: "us_1",
+  });
+});
+
+test("a non-admin sees members but no add form and no remove buttons", async () => {
+  mocks.serverExec.value = {
+    runOnServer: false,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_1",
+  };
+  mocks.listServerWorkspaces.mockResolvedValue([{ id: "sw_2", name: "Edge", role: "viewer" }]);
+  mocks.listMembers.mockResolvedValue([{ id: "us_1", email: "a@b.c", name: null, role: "editor" }]);
+  await render();
+
+  await expandWorkspace("Edge");
+
+  const team = tab("team");
+  expect(team.textContent).toContain("a@b.c");
+  expect(buttonByText("Add member")).toBeUndefined();
+  expect(buttonByText("Remove")).toBeUndefined();
+  expect(mocks.addMember).not.toHaveBeenCalled();
 });
