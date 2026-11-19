@@ -250,7 +250,7 @@ export function buildRemoteUrl(url: string, params: HttpUrlParameter[]): string 
   );
 }
 
-/** Strips // and /* *​/ comments outside JSON strings (best effort, mirrors maybe_strip_json_comments). */
+/** Strips line and block comments outside JSON strings (best effort, mirrors maybe_strip_json_comments). */
 export function stripJsonComments(text: string): string {
   let out = "";
   let inString = false;
