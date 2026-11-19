@@ -4,8 +4,8 @@
 use std::time::Duration;
 
 use axum::Json;
-use execution_core::{EventKind, ExecutionRequest, HttpRequestSpec};
-use futures_util::{SinkExt, StreamExt};
+use execution_core::{ExecutionRequest, HttpRequestSpec};
+use futures_util::StreamExt;
 use serde_json::Value;
 
 async fn spawn_app(app: axum::Router) -> (String, tokio::task::JoinHandle<()>) {
@@ -115,6 +115,38 @@ async fn http_execution_streams_ordered_events() {
     let seqs: Vec<u64> = events.iter().map(|e| e["seq"].as_u64().unwrap()).collect();
     assert_eq!(seqs, vec![1, 2, 3, 4, 5]);
 
+    // Connecting AFTER the terminal event: full replay, then immediate close
+    let (ws2, _) = tokio_tungstenite::connect_async(format!(
+        "{}/execute/{execution_id}/events",
+        runner_url.replace("http", "ws")
+    ))
+    .await
+    .unwrap();
+    let (_, mut read2) = ws2.split();
+    let mut replayed: Vec<String> = Vec::new();
+    loop {
+        let msg = tokio::time::timeout(Duration::from_secs(5), read2.next())
+            .await
+            .expect("timed out waiting for replay")
+            .unwrap()
+            .unwrap();
+        match msg {
+            tokio_tungstenite::tungstenite::Message::Text(text) => {
+                replayed.push(serde_json::from_str::<Value>(&text).unwrap()["kind"]
+                    .as_str()
+                    .unwrap()
+                    .to_string());
+            }
+            tokio_tungstenite::tungstenite::Message::Close(_) => break,
+            _ => {}
+        }
+    }
+    assert_eq!(
+        replayed,
+        vec!["started", "request_headers", "response_headers", "response_message", "completed"],
+        "replay after terminal: {replayed:?}"
+    );
+
     target_task.abort();
     runner_task.abort();
 }
@@ -165,6 +197,9 @@ async fn unknown_execution_id_fails_on_ws() {
     let parsed: Value = serde_json::from_str(text.as_str()).unwrap();
     assert_eq!(parsed["kind"], "failed");
     assert!(parsed["message"].as_str().unwrap().contains("unknown"));
+    // Synthetic event must use the same snake_case wire format as real events
+    assert_eq!(parsed["execution_id"], "does-not-exist");
+    assert!(parsed["timestamp_ms"].as_u64().is_some());
     task.abort();
 }
 
@@ -196,8 +231,7 @@ async fn failed_targets_produce_failed_event() {
     .await
     .unwrap();
     let (_, mut read) = ws.split();
-    let mut last: Option<Value> = None;
-    loop {
+    let last: Value = loop {
         let msg = tokio::time::timeout(Duration::from_secs(10), read.next())
             .await
             .expect("timed out")
@@ -205,17 +239,14 @@ async fn failed_targets_produce_failed_event() {
             .unwrap();
         if let tokio_tungstenite::tungstenite::Message::Text(text) = msg {
             let event: Value = serde_json::from_str(&text).unwrap();
-            let terminal = matches!(
+            if matches!(
                 event["kind"].as_str(),
                 Some("completed") | Some("failed") | Some("cancelled")
-            );
-            last = Some(event);
-            if terminal {
-                break;
+            ) {
+                break event;
             }
         }
-    }
-    let last = last.unwrap();
+    };
     assert_eq!(last["kind"], "failed");
     assert!(last["message"].as_str().is_some());
     task.abort();

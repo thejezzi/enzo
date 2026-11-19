@@ -180,7 +180,12 @@ async fn execute_http(spec: &HttpRequestSpec) -> Result<(u16, String), String> {
         } else {
             Some(SendableBody::Bytes(bytes::Bytes::from(body.to_owned())))
         },
-        options: Default::default(),
+        // Phase-1 default so a hanging target cannot leave an execution
+        // without a terminal event; the client will send its own deadline later.
+        options: yaak_http::types::SendableHttpRequestOptions {
+            timeout: Some(std::time::Duration::from_secs(30)),
+            ..Default::default()
+        },
     };
 
     // yaak-http reports its own progress events; drain them so the channel
@@ -226,17 +231,17 @@ async fn stream_events(mut socket: WebSocket, reg: Registry, id: String) {
         })
     };
     let Some((mut rx, replay, already_terminal)) = subscription else {
+        // Same wire format as a real ExecutionEvent (snake_case, kind tag)
+        let ev = ExecutionEvent {
+            execution_id: id.clone(),
+            seq: 0,
+            timestamp_ms: now_ms(),
+            kind: EventKind::Failed {
+                message: "unknown execution id".to_string(),
+            },
+        };
         let _ = socket
-            .send(Message::Text(
-                serde_json::json!({
-                    "executionId": id,
-                    "seq": 0,
-                    "timestampMs": 0,
-                    "kind": "failed",
-                    "message": "unknown execution id",
-                })
-                .to_string(),
-            ))
+            .send(Message::Text(serde_json::to_string(&ev).unwrap()))
             .await;
         let _ = socket.send(Message::Close(None)).await;
         return;
