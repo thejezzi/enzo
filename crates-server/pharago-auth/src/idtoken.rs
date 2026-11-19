@@ -91,7 +91,8 @@ impl JwksCache {
     }
 
     async fn fetch(&self) -> Result<Jwks, AuthError> {
-        let jwks: Jwks = self.http.get(&self.jwks_uri).send().await?.error_for_status()?.json().await?;
+        let jwks: Jwks =
+            self.http.get(&self.jwks_uri).send().await?.error_for_status()?.json().await?;
         Ok(jwks)
     }
 
@@ -106,11 +107,7 @@ impl JwksCache {
             return Ok(k.clone());
         }
         let fresh = self.fetch().await?;
-        let found = fresh
-            .keys
-            .iter()
-            .find(|k| k.kid.as_deref() == Some(kid))
-            .cloned();
+        let found = fresh.keys.iter().find(|k| k.kid.as_deref() == Some(kid)).cloned();
         *cached = Some(fresh);
         found.ok_or_else(|| AuthError::UnknownKid(kid.to_string()))
     }
@@ -132,7 +129,9 @@ impl Jwk {
 /// Split a compact JWT into (header, payload bytes, signing input, signature).
 fn split_token(token: &str) -> Result<(JwtHeader, Vec<u8>, String, Vec<u8>), AuthError> {
     let mut parts = token.split('.');
-    let (Some(h), Some(p), Some(s), None) = (parts.next(), parts.next(), parts.next(), parts.next()) else {
+    let (Some(h), Some(p), Some(s), None) =
+        (parts.next(), parts.next(), parts.next(), parts.next())
+    else {
         return Err(AuthError::MalformedToken("expected 3 dot-separated segments".into()));
     };
     let header: JwtHeader = serde_json::from_slice(

@@ -17,4 +17,7 @@ pub use error::AuthError;
 pub use idtoken::{Audience, IdClaims, Jwk, JwksCache, TokenExpectations, validate_id_token};
 pub use oidc::{OidcClient, OidcClientConfig, TokenResponse};
 pub use pkce::{challenge_s256, generate_verifier};
-pub use session::{Session, create_session, delete_session, find_valid_session, generate_opaque_token, hash_token, purge_expired};
+pub use session::{
+    Session, create_session, delete_session, find_valid_session, generate_opaque_token, hash_token,
+    purge_expired,
+};

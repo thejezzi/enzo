@@ -143,16 +143,20 @@ impl AuthDb {
         conn.execute(
             "INSERT INTO users (id, sub, email, name, role) VALUES (?1, ?2, ?3, ?4, ?5)
              ON CONFLICT(sub) DO UPDATE SET email = excluded.email, name = excluded.name",
-            rusqlite::params![uuid::Uuid::new_v4().to_string(), sub, email, name, default_role.as_str()],
+            rusqlite::params![
+                uuid::Uuid::new_v4().to_string(),
+                sub,
+                email,
+                name,
+                default_role.as_str()
+            ],
         )?;
         Ok(conn.query_row("SELECT * FROM users WHERE sub = ?1", [sub], read_user)?)
     }
 
     pub fn get_user_by_sub(&self, sub: &str) -> Result<Option<User>, AuthError> {
         let conn = self.conn.lock().unwrap();
-        Ok(conn
-            .query_row("SELECT * FROM users WHERE sub = ?1", [sub], read_user)
-            .optional()?)
+        Ok(conn.query_row("SELECT * FROM users WHERE sub = ?1", [sub], read_user).optional()?)
     }
 
     pub fn set_user_role(&self, user_id: &str, role: Role) -> Result<(), AuthError> {
@@ -172,7 +176,12 @@ impl AuthDb {
         Ok(ws)
     }
 
-    pub fn upsert_membership(&self, user_id: &str, workspace_id: &str, role: Role) -> Result<(), AuthError> {
+    pub fn upsert_membership(
+        &self,
+        user_id: &str,
+        workspace_id: &str,
+        role: Role,
+    ) -> Result<(), AuthError> {
         self.conn.lock().unwrap().execute(
             "INSERT INTO memberships (user_id, workspace_id, role) VALUES (?1, ?2, ?3)
              ON CONFLICT(user_id, workspace_id) DO UPDATE SET role = excluded.role",
@@ -181,7 +190,11 @@ impl AuthDb {
         Ok(())
     }
 
-    pub fn get_membership(&self, user_id: &str, workspace_id: &str) -> Result<Option<Role>, AuthError> {
+    pub fn get_membership(
+        &self,
+        user_id: &str,
+        workspace_id: &str,
+    ) -> Result<Option<Role>, AuthError> {
         let conn = self.conn.lock().unwrap();
         let role: Option<String> = conn
             .query_row(
@@ -203,7 +216,8 @@ mod tests {
     #[test]
     fn migrations_are_idempotent_and_schema_works() {
         let db = AuthDb::open_in_memory().unwrap();
-        let user = db.upsert_user_by_sub("sub-1", Some("a@b.c"), Some("Alice"), Role::Viewer).unwrap();
+        let user =
+            db.upsert_user_by_sub("sub-1", Some("a@b.c"), Some("Alice"), Role::Viewer).unwrap();
         assert_eq!(user.role, Role::Viewer);
         // Upsert updates profile but keeps id/role.
         let again = db.upsert_user_by_sub("sub-1", Some("new@b.c"), None, Role::Admin).unwrap();

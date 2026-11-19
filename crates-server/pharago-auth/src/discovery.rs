@@ -13,7 +13,10 @@ pub struct DiscoveryDoc {
 
 /// Fetch `{issuer}/.well-known/openid-configuration` and check that the
 /// advertised issuer matches the requested one.
-pub async fn fetch_discovery(http: &reqwest::Client, issuer: &str) -> Result<DiscoveryDoc, AuthError> {
+pub async fn fetch_discovery(
+    http: &reqwest::Client,
+    issuer: &str,
+) -> Result<DiscoveryDoc, AuthError> {
     let url = format!("{}/.well-known/openid-configuration", issuer.trim_end_matches('/'));
     let doc: DiscoveryDoc = http.get(&url).send().await?.error_for_status()?.json().await?;
     if doc.issuer.trim_end_matches('/') != issuer.trim_end_matches('/') {

@@ -30,7 +30,11 @@ pub struct Session {
 
 /// Create a session for `user_id`; returns the plaintext token (hand to the
 /// client once) and the expiry (unix seconds).
-pub fn create_session(db: &AuthDb, user_id: &str, ttl_seconds: i64) -> Result<(String, i64), AuthError> {
+pub fn create_session(
+    db: &AuthDb,
+    user_id: &str,
+    ttl_seconds: i64,
+) -> Result<(String, i64), AuthError> {
     let token = generate_opaque_token();
     let expires_at = chrono::Utc::now().timestamp() + ttl_seconds;
     db.conn.lock().unwrap().execute(
@@ -48,13 +52,7 @@ pub fn find_valid_session(db: &AuthDb, token: &str) -> Result<Option<Session>, A
         .query_row(
             "SELECT token_hash, user_id, expires_at FROM sessions WHERE token_hash = ?1",
             [hash_token(token)],
-            |r| {
-                Ok(Session {
-                    token_hash: r.get(0)?,
-                    user_id: r.get(1)?,
-                    expires_at: r.get(2)?,
-                })
-            },
+            |r| Ok(Session { token_hash: r.get(0)?, user_id: r.get(1)?, expires_at: r.get(2)? }),
         )
         .optional()?;
     Ok(session.filter(|s| s.expires_at > chrono::Utc::now().timestamp()))
@@ -94,7 +92,9 @@ mod tests {
             .conn
             .lock()
             .unwrap()
-            .query_row("SELECT token_hash FROM sessions WHERE user_id = ?1", [&user.id], |r| r.get(0))
+            .query_row("SELECT token_hash FROM sessions WHERE user_id = ?1", [&user.id], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(stored, hash_token(&token));
 

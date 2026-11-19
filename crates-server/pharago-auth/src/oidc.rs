@@ -69,7 +69,12 @@ impl OidcClient {
 
     /// Build the authorization redirect URL with PKCE S256
     /// (response_type=code, client_id, redirect_uri, scope, state, nonce).
-    pub fn authorize_url(&self, state: &str, nonce: &str, code_verifier: &str) -> Result<String, AuthError> {
+    pub fn authorize_url(
+        &self,
+        state: &str,
+        nonce: &str,
+        code_verifier: &str,
+    ) -> Result<String, AuthError> {
         let mut url = url::Url::parse(&self.endpoints.authorization_endpoint)
             .map_err(|e| AuthError::Discovery(format!("bad authorization_endpoint: {e}")))?;
         {
@@ -88,7 +93,11 @@ impl OidcClient {
 
     /// Exchange an authorization code (plus its PKCE verifier) for tokens at
     /// the token endpoint.
-    pub async fn exchange_code(&self, code: &str, code_verifier: &str) -> Result<TokenResponse, AuthError> {
+    pub async fn exchange_code(
+        &self,
+        code: &str,
+        code_verifier: &str,
+    ) -> Result<TokenResponse, AuthError> {
         let resp = self
             .http
             .post(&self.endpoints.token_endpoint)

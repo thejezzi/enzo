@@ -34,7 +34,11 @@ mod tests {
         let verifier = generate_verifier();
         assert_eq!(verifier.len(), 43);
         assert!(
-            verifier.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_' || c == '.' || c == '~'),
+            verifier.chars().all(|c| c.is_ascii_alphanumeric()
+                || c == '-'
+                || c == '_'
+                || c == '.'
+                || c == '~'),
             "verifier must only use unreserved characters"
         );
         assert_eq!(challenge_s256(&verifier).len(), 43);

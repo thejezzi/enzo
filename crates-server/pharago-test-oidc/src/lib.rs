@@ -119,18 +119,18 @@ struct AuthorizeQuery {
 
 /// Implicitly authorizes the fixed test user: stores the code and redirects
 /// back to `redirect_uri?code=..&state=..`.
-async fn authorize(State(state): State<AppState>, Query(q): Query<AuthorizeQuery>) -> impl IntoResponse {
+async fn authorize(
+    State(state): State<AppState>,
+    Query(q): Query<AuthorizeQuery>,
+) -> impl IntoResponse {
     if q.response_type != "code" || q.code_challenge_method != "S256" {
-        return (StatusCode::BAD_REQUEST, "unsupported response_type or code_challenge_method").into_response();
+        return (StatusCode::BAD_REQUEST, "unsupported response_type or code_challenge_method")
+            .into_response();
     }
     let code = random_code();
     state.0.codes.lock().unwrap().insert(
         code.clone(),
-        StoredCode {
-            client_id: q.client_id,
-            nonce: q.nonce,
-            code_challenge: q.code_challenge,
-        },
+        StoredCode { client_id: q.client_id, nonce: q.nonce, code_challenge: q.code_challenge },
     );
     let sep = if q.redirect_uri.contains('?') { '&' } else { '?' };
     let location = format!("{}{}code={}&state={}", q.redirect_uri, sep, code, q.state);
