@@ -206,6 +206,17 @@ impl AuthDb {
         Ok(conn.query_row("SELECT COUNT(*) FROM users WHERE role = 'admin'", [], |r| r.get(0))?)
     }
 
+    /// Number of workspace admins in a workspace (for the last-workspace-admin
+    /// guard on member removal).
+    pub fn count_ws_admins(&self, workspace_id: &str) -> Result<i64, AuthError> {
+        let conn = self.conn.lock().unwrap();
+        Ok(conn.query_row(
+            "SELECT COUNT(*) FROM memberships WHERE workspace_id = ?1 AND role = 'admin'",
+            [workspace_id],
+            |r| r.get(0),
+        )?)
+    }
+
     /// Remove a user; their sessions and memberships cascade (FK ON DELETE
     /// CASCADE). Returns false when the user did not exist.
     pub fn delete_user(&self, user_id: &str) -> Result<bool, AuthError> {

@@ -10,6 +10,15 @@
 //!   `pharago-auth.db` in the working directory).
 //! - `PHARAGO_OIDC_ISSUER` / `PHARAGO_OIDC_CLIENT_ID`: the OIDC provider;
 //!   without an issuer the session layer still works but login answers 503.
+//! - `PHARAGO_ADMIN_SUB`: comma-separated OIDC `sub` values. A login whose
+//!   `sub` matches is promoted to system admin (first-admin bootstrap).
+//! - `PHARAGO_ADMIN_EMAIL`: comma-separated e-mail addresses (case-
+//!   insensitive), promoted likewise.
+//!
+//! Cookie contract: sessions authenticate via `Authorization: Bearer <token>`
+//! first; the callback additionally sets a `pharago_token` cookie (HttpOnly,
+//! Path=/, SameSite=Lax) so browser WebSocket clients that cannot set headers
+//! still authenticate.
 
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Extension, Path, Query, Request, State};
@@ -62,9 +71,23 @@ pub struct AuthConfig {
     pub issuer: Option<String>,
     pub client_id: String,
     pub scopes: Vec<String>,
+    /// OIDC `sub` values promoted to system admin at login (bootstrap).
+    pub admin_subs: Vec<String>,
+    /// E-mail addresses promoted likewise, compared case-insensitively.
+    pub admin_emails: Vec<String>,
 }
 
 impl AuthConfig {
+    /// Comma-separated env list, trimmed, empty entries dropped.
+    fn env_list(key: &str) -> Vec<String> {
+        std::env::var(key)
+            .ok()
+            .map(|v| {
+                v.split(',').map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
+            })
+            .unwrap_or_default()
+    }
+
     /// Env-driven configuration for the real runner process.
     pub fn from_env() -> Self {
         let enabled = std::env::var("PHARAGO_AUTH").map(|v| v != "0").unwrap_or(true);
@@ -78,6 +101,8 @@ impl AuthConfig {
                 .filter(|s| !s.is_empty())
                 .unwrap_or_else(|| "pharago".to_string()),
             scopes: vec!["openid".into(), "email".into(), "profile".into()],
+            admin_subs: Self::env_list("PHARAGO_ADMIN_SUB"),
+            admin_emails: Self::env_list("PHARAGO_ADMIN_EMAIL"),
         }
     }
 
@@ -89,6 +114,8 @@ impl AuthConfig {
             issuer: None,
             client_id: "pharago".to_string(),
             scopes: vec!["openid".into()],
+            admin_subs: vec![],
+            admin_emails: vec![],
         }
     }
 }
@@ -102,6 +129,9 @@ struct Inner {
     oidc: Option<OidcClient>,
     session_ttl_secs: i64,
     pending: Mutex<HashMap<String, PendingLogin>>,
+    admin_subs: Vec<String>,
+    /// Lowercased for case-insensitive comparison.
+    admin_emails: Vec<String>,
 }
 
 #[derive(Clone)]
@@ -153,7 +183,20 @@ impl AuthState {
             oidc,
             session_ttl_secs: SESSION_TTL_SECS,
             pending: Mutex::new(HashMap::new()),
+            admin_subs: cfg.admin_subs,
+            admin_emails: cfg.admin_emails.iter().map(|e| e.to_lowercase()).collect(),
         }))
+    }
+
+    /// Bootstrap check: is this login on the configured admin list?
+    fn is_bootstrap_admin(&self, sub: &str, email: Option<&str>) -> bool {
+        if self.0.admin_subs.iter().any(|s| s == sub) {
+            return true;
+        }
+        email.is_some_and(|e| {
+            let e = e.to_lowercase();
+            self.0.admin_emails.iter().any(|m| *m == e)
+        })
     }
 
     /// Periodic cleanup of expired sessions and stale login attempts.
@@ -328,7 +371,7 @@ pub async fn callback(
     };
 
     // JIT provisioning: first login creates the user with role `runner`.
-    let user = match auth.0.db.upsert_user_by_sub(
+    let mut user = match auth.0.db.upsert_user_by_sub(
         &claims.sub,
         claims.email.as_deref(),
         claims.name.as_deref(),
@@ -339,16 +382,39 @@ pub async fn callback(
             return err(StatusCode::INTERNAL_SERVER_ERROR, format!("provisioning failed: {e}"));
         }
     };
+    // Admin bootstrap: configured subs/emails are promoted on first login.
+    if user.role != Role::Admin && auth.is_bootstrap_admin(&claims.sub, user.email.as_deref()) {
+        if let Err(e) = auth.0.db.set_user_role(&user.id, Role::Admin) {
+            return err(StatusCode::INTERNAL_SERVER_ERROR, format!("admin bootstrap failed: {e}"));
+        }
+        log::info!("bootstrapped admin user {}", user.email.as_deref().unwrap_or(&user.id));
+        user = match auth.0.db.get_user(&user.id) {
+            Ok(Some(user)) => user,
+            Err(e) => {
+                return err(StatusCode::INTERNAL_SERVER_ERROR, format!("reload failed: {e}"));
+            }
+            Ok(None) => return err(StatusCode::INTERNAL_SERVER_ERROR, "user vanished"),
+        };
+    }
     let (token, expires_at) = match create_session(&auth.0.db, &user.id, auth.0.session_ttl_secs) {
         Ok(result) => result,
         Err(e) => return err(StatusCode::INTERNAL_SERVER_ERROR, format!("session failed: {e}")),
     };
-    Json(json!({
+    let mut resp = Json(json!({
         "token": token,
         "expires_at": expires_at,
         "user": { "id": user.id, "email": user.email, "role": user.role },
     }))
-    .into_response()
+    .into_response();
+    // shortcut: no `Secure` flag — the runner serves plain HTTP on localhost.
+    let cookie = format!(
+        "{}={token}; HttpOnly; Path=/; Max-Age={}; SameSite=Lax",
+        SESSION_COOKIE, auth.0.session_ttl_secs
+    );
+    if let Ok(v) = cookie.parse() {
+        resp.headers_mut().insert(header::SET_COOKIE, v);
+    }
+    resp
 }
 
 // ---------------------------------------------------------------------------
@@ -653,6 +719,21 @@ pub async fn remove_member(
     };
     if let Err(resp) = workspace_admin(&auth, &user, &workspace_id).await {
         return resp;
+    }
+    // Last-workspace-admin guard: refuse to remove the only admin.
+    if auth.0.db.get_membership(&member_id, &workspace_id).ok().flatten() == Some(Role::Admin) {
+        let admins = match auth.0.db.count_ws_admins(&workspace_id) {
+            Ok(admins) => admins,
+            Err(e) => {
+                return err(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    format!("workspace admin count failed: {e}"),
+                );
+            }
+        };
+        if admins <= 1 {
+            return bad_request("cannot remove the last workspace admin");
+        }
     }
     match auth.0.db.delete_membership(&member_id, &workspace_id) {
         Ok(true) => StatusCode::NO_CONTENT.into_response(),

@@ -38,6 +38,8 @@ async fn spawn_authed_app() -> (String, String, TestProvider) {
         issuer: Some(provider.issuer.clone()),
         client_id: "test-client".to_string(),
         scopes: vec!["openid".into(), "email".into(), "profile".into()],
+        admin_subs: vec![],
+        admin_emails: vec![],
     })
     .await;
     let base = spawn_app(app).await;
@@ -75,17 +77,17 @@ async fn login_test_user(base: &str, provider: &TestProvider) -> (String, Value)
     assert_eq!(get("state"), state);
     let (code, state) = (get("code"), get("state"));
 
-    let callback: Value = http
-        .get(format!("{base}/auth/callback?code={code}&state={state}"))
-        .send()
-        .await
-        .unwrap()
-        .json()
-        .await
-        .unwrap();
+    let resp =
+        http.get(format!("{base}/auth/callback?code={code}&state={state}")).send().await.unwrap();
+    // Cookie contract: the callback sets the session cookie for browser-WS.
+    let cookie = resp.headers()["set-cookie"].to_str().unwrap().to_string();
+    assert!(cookie.starts_with("pharago_token="), "set-cookie: {cookie}");
+    assert!(cookie.contains("HttpOnly") && cookie.contains("Path=/"), "set-cookie: {cookie}");
+    assert!(cookie.contains("SameSite=Lax"), "set-cookie: {cookie}");
+
+    let callback: Value = resp.json().await.unwrap();
     let token = callback["token"].as_str().unwrap().to_string();
     assert!(!token.is_empty());
-    assert_eq!(callback["user"]["role"], "runner", "JIT default role");
     assert_eq!(callback["user"]["email"], TEST_EMAIL);
     (token, callback["user"].clone())
 }
@@ -243,6 +245,8 @@ async fn non_admin_cannot_manage_users_but_admin_can() {
             issuer: Some(provider.issuer.clone()),
             client_id: "test-client".to_string(),
             scopes: vec!["openid".into()],
+            admin_subs: vec![],
+            admin_emails: vec![],
         })
         .await,
     )
@@ -355,6 +359,8 @@ async fn viewer_cannot_execute_but_editor_can() {
             issuer: Some(provider.issuer.clone()),
             client_id: "test-client".to_string(),
             scopes: vec!["openid".into()],
+            admin_subs: vec![],
+            admin_emails: vec![],
         })
         .await,
     )
@@ -528,4 +534,127 @@ async fn disabled_auth_leaves_everything_open() {
 
     let resp = client.get(format!("{base}/users")).send().await.unwrap();
     assert_eq!(resp.status(), 404, "auth routes are not mounted when disabled");
+}
+
+/// Spawn an authed router with a given admin bootstrap config (fresh provider).
+async fn spawn_app_with_admin_lists(
+    admin_subs: Vec<String>,
+    admin_emails: Vec<String>,
+) -> (String, TestProvider) {
+    let provider = spawn_test_provider().await;
+    let app = pharago_server::router_with_auth(AuthConfig {
+        enabled: true,
+        db: AuthDbSource::InMemory,
+        issuer: Some(provider.issuer.clone()),
+        client_id: "test-client".to_string(),
+        scopes: vec!["openid".into(), "email".into(), "profile".into()],
+        admin_subs,
+        admin_emails,
+    })
+    .await;
+    (spawn_app(app).await, provider)
+}
+
+#[tokio::test]
+async fn admin_bootstrap_env_promotes_matching_sub_to_system_admin() {
+    let (base, provider) = spawn_app_with_admin_lists(vec![TEST_SUB.to_string()], vec![]).await;
+    let (token, user) = login_test_user(&base, &provider).await;
+    assert_eq!(user["role"], "admin", "matching sub is bootstrapped to system admin");
+
+    // The bootstrapped admin can manage users.
+    let resp = reqwest::Client::new()
+        .get(format!("{base}/users"))
+        .header("Authorization", bearer(&token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 200);
+}
+
+#[tokio::test]
+async fn admin_bootstrap_email_is_case_insensitive_and_non_match_stays_runner() {
+    // Wrong sub; e-mail differs only in case from TEST_EMAIL.
+    let (base, provider) = spawn_app_with_admin_lists(
+        vec!["somebody-else".to_string()],
+        vec!["Test-User@Example.Local".to_string()],
+    )
+    .await;
+    let (token, user) = login_test_user(&base, &provider).await;
+    assert_eq!(user["role"], "admin", "case-insensitive e-mail match bootstraps admin");
+    let resp = reqwest::Client::new()
+        .get(format!("{base}/users"))
+        .header("Authorization", bearer(&token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 200);
+
+    // A user matching neither list stays a plain runner.
+    let (base, provider) = spawn_app_with_admin_lists(
+        vec!["other-sub".to_string()],
+        vec!["chief@example.local".to_string()],
+    )
+    .await;
+    let (_, user) = login_test_user(&base, &provider).await;
+    assert_eq!(user["role"], "runner", "non-matching user keeps the JIT default role");
+    let resp = reqwest::Client::new().get(format!("{base}/users")).send().await.unwrap();
+    assert_eq!(resp.status(), 401, "no token, no access");
+    let (runner_token, _) = login_test_user(&base, &provider).await;
+    let resp = reqwest::Client::new()
+        .get(format!("{base}/users"))
+        .header("Authorization", bearer(&runner_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 403, "runner cannot list users");
+}
+
+#[tokio::test]
+async fn remove_member_blocks_last_workspace_admin() {
+    let (base, admin_token, provider) = spawn_authed_app().await;
+    let client = reqwest::Client::new();
+    let (runner_token, runner_user) = login_test_user(&base, &provider).await;
+    let runner_id = runner_user["id"].as_str().unwrap().to_string();
+
+    // The runner creates a workspace and is its only admin.
+    let ws: Value = client
+        .post(format!("{base}/workspaces"))
+        .header("Authorization", bearer(&runner_token))
+        .json(&serde_json::json!({ "name": "solo-ws" }))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let ws_id = ws["id"].as_str().unwrap().to_string();
+
+    // Add a second (non-admin) member.
+    let resp = client
+        .post(format!("{base}/workspaces/{ws_id}/members"))
+        .header("Authorization", bearer(&admin_token))
+        .json(&serde_json::json!({ "email": "admin@example.local", "role": "editor" }))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 200);
+    let editor_id = resp.json::<Value>().await.unwrap()["user_id"].as_str().unwrap().to_string();
+
+    // Removing the sole workspace admin is refused — even by the system admin.
+    let resp = client
+        .delete(format!("{base}/workspaces/{ws_id}/members/{runner_id}"))
+        .header("Authorization", bearer(&admin_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 400, "last workspace admin cannot be removed");
+
+    // Removing the non-admin member works.
+    let resp = client
+        .delete(format!("{base}/workspaces/{ws_id}/members/{editor_id}"))
+        .header("Authorization", bearer(&admin_token))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), 204);
 }
