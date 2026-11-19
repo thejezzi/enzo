@@ -213,6 +213,13 @@ pub struct CmdFormatJsonReq {
 #[derive(Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "gen_rpc.ts")]
+pub struct CmdLuaFormatJsonReq {
+    pub text: String,
+}
+
+#[derive(Debug, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export, export_to = "gen_rpc.ts")]
 pub struct CmdFormatGraphqlReq {
     pub text: String,
 }
@@ -967,6 +974,7 @@ macro_rules! with_commands {
     cmd_restart(CmdRestartReq) -> (),
     cmd_send_ephemeral_request(CmdSendEphemeralRequestReq) -> EphemeralHttpResponse,
     cmd_format_json(CmdFormatJsonReq) -> String,
+    cmd_lua_format_json(CmdLuaFormatJsonReq) -> String,
     cmd_format_graphql(CmdFormatGraphqlReq) -> String,
     cmd_http_response_body(CmdHttpResponseBodyReq) -> FilterResponse,
     cmd_http_response_body_path(CmdHttpResponseBodyPathReq) -> Option<String>,

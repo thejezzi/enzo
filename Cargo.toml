@@ -26,6 +26,7 @@ members = [
   "crates/yaak-tls",
   "crates/yaak-ws",
   "crates/yaak-wasm",
+  "crates/lua-formatters",
   "crates/yaak-api",
   "crates/yaak-proxy",
   # Proxy-specific crates

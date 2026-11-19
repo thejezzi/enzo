@@ -59,9 +59,11 @@ export interface HttpResponsePaneViewProps {
   statusLineRight?: ReactNode;
   onSaveBody?: () => void;
   onCopyBody?: () => void;
-  onCopyAsCurl?: () => void;
   /** Stop a request that's still being sent */
   onCancel?: () => void;
+  /** Show the Lua view-mode option for JSON bodies (pharago's Lua formatters) */
+  luaViewMode?: boolean;
+  onCopyAsCurl?: () => void;
   /** Overrides the cookie counts the tab shows, when the app counts them its own way */
   cookieCounts?: { sent: number; received: number };
   /** Tabs only the app has, after the shared ones */
@@ -111,6 +113,7 @@ export function HttpResponsePaneView({
   onCopyBody,
   onCopyAsCurl,
   onCancel,
+  luaViewMode,
   cookieCounts: cookieCountsOverride,
   extraTabs,
   bodyTab,
@@ -174,12 +177,16 @@ export function HttpResponsePaneView({
             value: RESPONSE_TAB_BODY,
             options: {
               value: viewMode,
-              onChange: (v: string | null) => onViewModeChange?.(v === "raw" ? "raw" : "pretty"),
+              onChange: (v: string | null) =>
+                onViewModeChange?.(v === "raw" ? "raw" : v === "lua" ? "lua" : "pretty"),
               items: [
                 { label: "Response", value: "pretty" },
                 ...(onViewModeChange == null || mimeType?.startsWith("image")
                   ? []
                   : [{ label: "Response (Raw)", shortLabel: "Raw", value: "raw" }]),
+                ...(luaViewMode && mimeType === "application/json"
+                  ? [{ label: "Lua", value: "lua" }]
+                  : []),
               ],
               itemsAfter: itemsAfter.length > 0 ? itemsAfter : undefined,
             },
@@ -300,24 +307,24 @@ export function HttpResponsePaneView({
                 </ErrorBoundary>
               </TabContent>
               {!requestShownApart && (
-              <TabContent value={RESPONSE_TAB_REQUEST} ErrorBoundary={ErrorBoundary}>
-                <ConfirmLargeResponse
-                  contentLength={response.requestContentLength}
-                  contentType={response.contentType}
-                  noun="content"
-                  revealLabel="Reveal Request Body"
-                  getText={requestBody?.getText}
-                  renderCopyButton={renderCopyButton}
-                >
-                  {requestBody != null && (
-                    <RequestBodyViewer
-                      id={response.id}
-                      contentType={findHeader(response.requestHeaders, "content-type")}
-                      body={requestBody}
-                    />
-                  )}
-                </ConfirmLargeResponse>
-              </TabContent>
+                <TabContent value={RESPONSE_TAB_REQUEST} ErrorBoundary={ErrorBoundary}>
+                  <ConfirmLargeResponse
+                    contentLength={response.requestContentLength}
+                    contentType={response.contentType}
+                    noun="content"
+                    revealLabel="Reveal Request Body"
+                    getText={requestBody?.getText}
+                    renderCopyButton={renderCopyButton}
+                  >
+                    {requestBody != null && (
+                      <RequestBodyViewer
+                        id={response.id}
+                        contentType={findHeader(response.requestHeaders, "content-type")}
+                        body={requestBody}
+                      />
+                    )}
+                  </ConfirmLargeResponse>
+                </TabContent>
               )}
               <TabContent value={RESPONSE_TAB_HEADERS} ErrorBoundary={ErrorBoundary}>
                 <ResponseHeaders
