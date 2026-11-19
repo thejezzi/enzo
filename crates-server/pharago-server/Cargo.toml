@@ -6,6 +6,10 @@ publish = false
 description = "pharago remote execution runner: executes requests with the yaak engines and streams execution events"
 
 [[bin]]
+name = "pharago-test-grpc"
+path = "src/bin/test_grpc.rs"
+
+[[bin]]
 name = "pharago-server"
 path = "src/main.rs"
 
