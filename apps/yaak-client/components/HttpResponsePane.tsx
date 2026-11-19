@@ -8,6 +8,7 @@ import {
   type ResponseTextViewerExtras,
   type TextFilterApi,
   Tooltip,
+  useBodyTextNullable,
   VStack,
 } from "@yaakapp-internal/ui";
 import type { CSSProperties } from "react";
@@ -23,6 +24,7 @@ import { useSaveResponse } from "../hooks/useSaveResponse";
 import { useServerExecutionEvents } from "../hooks/useServerExecutionEvents";
 import { useTimelineViewMode } from "../hooks/useTimelineViewMode";
 import { httpResponseToView } from "../lib/httpViews";
+import { isJsonBody } from "@yaakapp-internal/ui/mimeType";
 import { getCookieCounts } from "../lib/model_util";
 import { CopyButton } from "./CopyButton";
 import { HotkeyList } from "./core/HotkeyList";
@@ -118,9 +120,12 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
     timelineViewMode,
   ]);
 
+  // JSON by MIME essence or by the body parsing, so JSON sent as text/plain (or with no content
+  // type) still gets the Lua view; the body text loads async, null until then
+  const bodyText = useBodyTextNullable(body);
   const responseIsJson = useMemo(
-    () => responseView?.contentType?.split(";")[0]?.trim() === "application/json",
-    [responseView],
+    () => isJsonBody(responseView?.contentType ?? null, bodyText),
+    [responseView?.contentType, bodyText],
   );
 
   const renderBodyViewer = useCallback(
@@ -129,12 +134,14 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
       if (mimeType?.match(/^text\/event-stream/i) && viewMode === "pretty") {
         return <EventStreamViewer response={activeResponse} />;
       }
-      if (viewMode === "lua" && mimeType === "application/json") {
+      // responseIsJson is isJsonBody(contentType, bodyText): the same check that gates the
+      // dropdown's Lua entry, since `body` here is the loader, not the text
+      if (viewMode === "lua" && responseIsJson) {
         return <LuaBodyViewer response={activeResponse} body={body} />;
       }
       return null;
     },
-    [activeResponse],
+    [activeResponse, responseIsJson],
   );
 
   return (

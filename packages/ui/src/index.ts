@@ -94,6 +94,7 @@ export {
   RESPONSE_TAB_HEADERS,
   RESPONSE_TAB_REQUEST,
   ResponseStatusLine,
+  useBodyTextNullable,
 } from "./components/http/HttpResponsePaneView";
 export { JsonBodyEditor } from "./components/http/JsonBodyEditor";
 export { RequestBodyViewer } from "./components/http/RequestBodyViewer";
@@ -289,7 +290,12 @@ export { useToggle } from "./hooks/useToggle";
 export { clamp } from "./lib/clamp";
 export { HEADER_SIZE_LG, HEADER_SIZE_MD, WINDOW_CONTROLS_WIDTH } from "./lib/constants";
 export { languageFromContent, languageFromContentType } from "./lib/contentType";
-export { getMimeTypeFromContentType, isJSON, isProbablyTextContentType } from "./lib/mimeType";
+export {
+  getMimeTypeFromContentType,
+  isJSON,
+  isJsonBody,
+  isProbablyTextContentType,
+} from "./lib/mimeType";
 export { textLikelyContainsJsonComments } from "./lib/jsonComments";
 export { validateHttpHeader } from "./lib/validateHttpHeader";
 export { isYaakUrl } from "./lib/yaakUrl";

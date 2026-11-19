@@ -1,7 +1,7 @@
 import classNames from "classnames";
 import type { CSSProperties, ReactElement, ReactNode } from "react";
-import { Suspense, useMemo } from "react";
-import { getMimeTypeFromContentType } from "../../lib/mimeType";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { getMimeTypeFromContentType, isJsonBody } from "../../lib/mimeType";
 import { Banner } from "../Banner";
 import { CountBadge } from "../CountBadge";
 import type { DropdownItem } from "../Dropdown";
@@ -31,6 +31,29 @@ export const RESPONSE_TAB_COOKIES = "cookies";
 export interface ExtraPaneTab {
   tab: TabItem;
   content: ReactNode;
+}
+
+/**
+ * Reads the body's text for logic that can't call the `useText` hook (like the tabs menu memo).
+ * Apps without `getText` on their loader resolve to null, so callers must fall back to
+ * MIME-essence-only checks. Loading is async: the text arrives a beat after the pane renders.
+ */
+export function useBodyTextNullable(body: HttpBodyLoader | null): string | null {
+  const [text, setText] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setText(null);
+    body?.getText?.().then(
+      (t) => {
+        if (active) setText(t);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [body]);
+  return text;
 }
 
 export interface HttpResponsePaneViewProps {
@@ -130,6 +153,7 @@ export function HttpResponsePaneView({
   const { ErrorBoundary } = useEditorHost();
   const mimeType =
     response?.contentType == null ? null : getMimeTypeFromContentType(response.contentType).essence;
+  const bodyText = useBodyTextNullable(body);
 
   const cookieCounts = useMemo(() => {
     if (cookieCountsOverride != null) return cookieCountsOverride;
@@ -184,7 +208,7 @@ export function HttpResponsePaneView({
                 ...(onViewModeChange == null || mimeType?.startsWith("image")
                   ? []
                   : [{ label: "Response (Raw)", shortLabel: "Raw", value: "raw" }]),
-                ...(luaViewMode && mimeType === "application/json"
+                ...(luaViewMode && isJsonBody(mimeType, bodyText)
                   ? [{ label: "Lua", value: "lua" }]
                   : []),
               ],
@@ -223,6 +247,7 @@ export function HttpResponsePaneView({
     ];
   }, [
     bodyTab,
+    bodyText,
     cookieCounts,
     extraTabs,
     mimeType,
