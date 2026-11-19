@@ -489,6 +489,24 @@ async fn cmd_lua_format_json<R: Runtime>(
         .unwrap_or(req.text))
 }
 
+async fn cmd_pharago_login<R: Runtime>(
+    ctx: ClientCtx<R>,
+    req: CmdPharagoLoginReq,
+) -> Result<PharagoLoginResult> {
+    // The browser must be opened off the login flow's own task: inject the
+    // opener as the loopback login's open_browser callback.
+    let app = ctx.window.app_handle().clone();
+    let open_browser = move |url: String| {
+        use tauri_plugin_opener::OpenerExt;
+        if let Err(e) = app.opener().open_url(&url, None::<&str>) {
+            warn!("Failed to open browser for sign-in: {e}");
+        }
+    };
+    crate::pharago_login::loopback_login(&req.runner_url, open_browser)
+        .await
+        .map_err(crate::error::Error::GenericError)
+}
+
 async fn cmd_format_graphql<R: Runtime>(
     _ctx: ClientCtx<R>,
     req: CmdFormatGraphqlReq,

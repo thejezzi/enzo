@@ -11,6 +11,10 @@ const mocks = vi.hoisted(() => ({
   rpc: vi.fn<(cmd: string, payload: unknown) => Promise<unknown>>(),
   mergeModelsInStore: vi.fn(),
   deleteModelWithConfirm: vi.fn<(model: unknown) => Promise<boolean>>(),
+  setServerExecutionSettings: vi.fn<(workspaceId: string, value: unknown) => Promise<void>>(),
+  showToast: vi.fn(),
+  // Mutable so tests can shape what useServerExecutionSettings reports
+  serverExec: { value: { runOnServer: false, runnerUrl: "http://127.0.0.1:24080" } as unknown },
   workspace: {
     id: "wk_test",
     model: "workspace",
@@ -48,11 +52,10 @@ vi.mock("../hooks/useAuthTab", () => ({ useAuthTab: () => [] }));
 vi.mock("../hooks/useHeadersTab", () => ({ useHeadersTab: () => [] }));
 vi.mock("../hooks/useInheritedHeaders", () => ({ useInheritedHeaders: () => [] }));
 vi.mock("../hooks/useServerExecutionSettings", () => ({
-  setServerExecutionSettings: vi.fn(),
-  useServerExecutionSettings: () => ({
-    value: { runOnServer: false, runnerUrl: "http://127.0.0.1:24080" },
-  }),
+  setServerExecutionSettings: mocks.setServerExecutionSettings,
+  useServerExecutionSettings: () => ({ value: mocks.serverExec.value }),
 }));
+vi.mock("../lib/toast", () => ({ showToast: mocks.showToast, showErrorToast: vi.fn() }));
 vi.mock("../lib/deleteModelWithConfirm", () => ({
   deleteModelWithConfirm: mocks.deleteModelWithConfirm,
 }));
@@ -101,6 +104,11 @@ let root: Root;
 let host: HTMLDivElement;
 beforeEach(() => {
   vi.clearAllMocks();
+  // Sign-out posts fire-and-forget to the runner; keep that off the network
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(() => Promise.resolve(new Response(null, { status: 200 }))),
+  );
   // Behave like the real store: merged models land in the atom the dialog reads
   const store = getDefaultStore();
   const metasAtom = workspaceMetasAtom as unknown as PrimitiveAtom<WorkspaceMeta[]>;
@@ -181,4 +189,87 @@ test("a meta that cannot be loaded shows the error only where sync and encryptio
   const general = tab("general");
   expect(general.querySelector<HTMLInputElement>('input[aria-label="Name"]')?.value).toBe("Broken");
   expect(general.contains(deleteButton() ?? null)).toBe(true);
+});
+
+function buttonByText(text: string) {
+  return Array.from(host.querySelectorAll("button")).find((b) => b.textContent === text);
+}
+
+const LOGIN_RESULT = {
+  token: "tok_new",
+  expiresAt: null,
+  user: { id: "us_1", email: "a@b.c", role: "admin" },
+};
+
+test("without a runner token, browser sign-in stores token and user", async () => {
+  mocks.serverExec.value = { runOnServer: false, runnerUrl: "http://runner:1" };
+  mocks.rpc.mockResolvedValue(LOGIN_RESULT);
+  mocks.setServerExecutionSettings.mockResolvedValue(undefined);
+  await render();
+
+  const button = buttonByText("Sign in with browser");
+  expect(button).toBeDefined();
+  expect(host.textContent).not.toContain("Signed in as");
+
+  await act(async () => button?.click());
+
+  expect(mocks.rpc).toHaveBeenCalledWith("cmd_pharago_login", { runnerUrl: "http://runner:1" });
+  expect(mocks.setServerExecutionSettings).toHaveBeenCalledWith("wk_test", {
+    runOnServer: false,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_new",
+    runnerUser: LOGIN_RESULT.user,
+  });
+  expect(mocks.showToast).toHaveBeenCalledWith(
+    expect.objectContaining({ color: "success", message: "Signed in as a@b.c" }),
+  );
+});
+
+test("a failed browser sign-in shows a danger toast and stores nothing", async () => {
+  mocks.serverExec.value = { runOnServer: false, runnerUrl: "http://runner:1" };
+  mocks.rpc.mockRejectedValue("timed out");
+  await render();
+
+  await act(async () => buttonByText("Sign in with browser")?.click());
+
+  expect(mocks.setServerExecutionSettings).not.toHaveBeenCalled();
+  expect(mocks.showToast).toHaveBeenCalledWith(expect.objectContaining({ color: "danger" }));
+});
+
+test("a signed-in runner user is shown and sign-out clears token and user", async () => {
+  mocks.serverExec.value = {
+    runOnServer: true,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_old",
+    runnerUser: { id: "us_1", email: "a@b.c", role: "admin" },
+  };
+  mocks.setServerExecutionSettings.mockResolvedValue(undefined);
+  await render();
+
+  expect(tab("settings").textContent).toContain("Signed in as a@b.c (admin)");
+  expect(buttonByText("Sign in with browser")).toBeUndefined();
+  // The manual token fallback stays available alongside the signed-in state
+  expect(tab("settings").querySelector('input[aria-label="Runner token"]')).not.toBeNull();
+
+  await act(async () => buttonByText("Sign out")?.click());
+
+  expect(mocks.setServerExecutionSettings).toHaveBeenCalledWith("wk_test", {
+    runOnServer: true,
+    runnerUrl: "http://runner:1",
+    runnerToken: undefined,
+    runnerUser: undefined,
+  });
+});
+
+test("a manually set runner token without a user hides the sign-in row but keeps the field", async () => {
+  mocks.serverExec.value = {
+    runOnServer: false,
+    runnerUrl: "http://runner:1",
+    runnerToken: "tok_manual",
+  };
+  await render();
+
+  expect(buttonByText("Sign in with browser")).toBeUndefined();
+  expect(host.textContent).not.toContain("Signed in as");
+  expect(tab("settings").querySelector('input[aria-label="Runner token"]')).not.toBeNull();
 });

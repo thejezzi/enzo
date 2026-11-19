@@ -82,39 +82,31 @@ fn format_field(field: &str, value: &Json) -> Option<String> {
     let engine = engine()?;
     let (reply_tx, reply_rx) = channel();
     engine
-        .send(EngineJob::Format {
-            field: field.to_string(),
-            value: value.clone(),
-            reply: reply_tx,
-        })
+        .send(EngineJob::Format { field: field.to_string(), value: value.clone(), reply: reply_tx })
         .ok()?;
     // Per-field timeout: a wedged engine thread must not hang the UI forever.
-    reply_rx
-        .recv_timeout(std::time::Duration::from_secs(5))
-        .ok()
-        .flatten()
+    reply_rx.recv_timeout(std::time::Duration::from_secs(5)).ok().flatten()
 }
 
 /// Walks a JSON document, replacing leaf fields (strings/numbers) the engine
 /// formats. Structure and unmatched values pass through untouched.
 fn format_document(field: &str, value: Json) -> Json {
     match value {
-        Json::Object(map) => Json::Object(map.into_iter().map(|(k, v)| {
-            let formatted = format_document(&k, v);
-            (k, formatted)
-        }).collect()),
-        Json::Array(items) => Json::Array(
-            items
-                .into_iter()
-                .map(|v| format_document(field, v))
+        Json::Object(map) => Json::Object(
+            map.into_iter()
+                .map(|(k, v)| {
+                    let formatted = format_document(&k, v);
+                    (k, formatted)
+                })
                 .collect(),
         ),
-        Json::String(_) | Json::Number(_) => {
-            match format_field(field, &value) {
-                Some(rendered) => Json::String(rendered),
-                None => value,
-            }
+        Json::Array(items) => {
+            Json::Array(items.into_iter().map(|v| format_document(field, v)).collect())
         }
+        Json::String(_) | Json::Number(_) => match format_field(field, &value) {
+            Some(rendered) => Json::String(rendered),
+            None => value,
+        },
         other => other,
     }
 }

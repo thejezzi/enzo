@@ -266,7 +266,10 @@ async fn mcp_show_toast_prints_the_message_to_stderr() {
 
 /// Spawns `yaak mcp --http` with `args` and returns the child, the URL it
 /// printed, and the token it printed or was given.
-async fn spawn_http(data_dir: &std::path::Path, args: &[&str]) -> (tokio::process::Child, String, String) {
+async fn spawn_http(
+    data_dir: &std::path::Path,
+    args: &[&str],
+) -> (tokio::process::Child, String, String) {
     use tokio::io::AsyncBufReadExt;
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_yaak"))

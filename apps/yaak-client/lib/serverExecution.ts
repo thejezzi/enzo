@@ -41,6 +41,8 @@ export interface ServerExecSettings {
   runnerUrl: string;
   /** Bearer token for runners that require auth (sent as header + ?token= on the event WS). */
   runnerToken?: string;
+  /** The runner user a browser sign-in authenticated (set together with runnerToken). */
+  runnerUser?: { id: string; email: string; role: string };
 }
 
 export const DEFAULT_SERVER_EXEC_SETTINGS: ServerExecSettings = {

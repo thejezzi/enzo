@@ -99,10 +99,7 @@ impl Engine {
         lua.set_named_registry_value(REGISTRY_KEY, registry)?;
 
         let pharago = lua.create_table()?;
-        pharago.set(
-            "register_formatter",
-            lua.create_function(register_formatter)?,
-        )?;
+        pharago.set("register_formatter", lua.create_function(register_formatter)?)?;
 
         let util = lua.create_table()?;
         util.set(
@@ -121,11 +118,7 @@ impl Engine {
         instruction_counter.store(0, Ordering::Relaxed);
         lua.load(lua_source).exec()?;
 
-        Ok(Engine {
-            lua,
-            warnings: RefCell::new(Vec::new()),
-            instruction_counter,
-        })
+        Ok(Engine { lua, warnings: RefCell::new(Vec::new()), instruction_counter })
     }
 
     /// Applies the first matching formatter to `value`.
@@ -277,11 +270,9 @@ fn decimal_digits(mut n: i64) -> u32 {
 pub fn is_epoch(value: &Json) -> bool {
     match value {
         Json::Number(n) => {
-            let ticks = n.as_i64().or_else(|| {
-                n.as_f64()
-                    .filter(|f| f.fract() == 0.0 && *f >= 1e9)
-                    .map(|f| f as i64)
-            });
+            let ticks = n
+                .as_i64()
+                .or_else(|| n.as_f64().filter(|f| f.fract() == 0.0 && *f >= 1e9).map(|f| f as i64));
             ticks.is_some_and(|t| epoch_parts(t).is_some())
         }
         _ => false,
@@ -293,9 +284,9 @@ pub fn is_epoch(value: &Json) -> bool {
 /// (Hinnant `civil_from_days`), no `os.date`.
 pub fn epoch_to_iso(value: &Json) -> Option<String> {
     let ticks = match value {
-        Json::Number(n) => n
-            .as_i64()
-            .or_else(|| n.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64))?,
+        Json::Number(n) => {
+            n.as_i64().or_else(|| n.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64))?
+        }
         _ => return None,
     };
     let (secs, millis) = epoch_parts(ticks)?;
@@ -308,9 +299,7 @@ pub fn epoch_to_iso(value: &Json) -> Option<String> {
         u32::try_from(sod % 60).ok()?,
     );
     if millis > 0 {
-        Some(format!(
-            "{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}.{millis:03}Z"
-        ))
+        Some(format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}.{millis:03}Z"))
     } else {
         Some(format!("{y:04}-{m:02}-{d:02}T{hh:02}:{mm:02}:{ss:02}Z"))
     }
@@ -426,14 +415,8 @@ mod tests {
         assert_eq!(
             engine.list(),
             vec![
-                FormatterInfo {
-                    name: "first".into(),
-                    pattern: Some("x".into())
-                },
-                FormatterInfo {
-                    name: "second".into(),
-                    pattern: Some("x".into())
-                },
+                FormatterInfo { name: "first".into(), pattern: Some("x".into()) },
+                FormatterInfo { name: "second".into(), pattern: Some("x".into()) },
             ]
         );
     }
@@ -469,10 +452,7 @@ mod tests {
         assert!(start.elapsed().as_secs() < 10, "format call hung");
         let warnings = engine.take_warnings();
         assert_eq!(warnings.len(), 1);
-        assert!(
-            warnings[0].contains("instruction limit exceeded"),
-            "{warnings:?}"
-        );
+        assert!(warnings[0].contains("instruction limit exceeded"), "{warnings:?}");
         assert!(engine.take_warnings().is_empty(), "take_warnings drains");
     }
 
@@ -486,15 +466,9 @@ mod tests {
         assert_eq!(engine.format("x", json!("loop")), None);
         let warnings = engine.take_warnings();
         assert_eq!(warnings.len(), 1);
-        assert!(
-            warnings[0].contains("instruction limit exceeded"),
-            "{warnings:?}"
-        );
+        assert!(warnings[0].contains("instruction limit exceeded"), "{warnings:?}");
         // Next call starts with a fresh budget and renders normally.
-        assert_eq!(
-            engine.format("x", json!("fine")),
-            Some("ok:fine".to_string())
-        );
+        assert_eq!(engine.format("x", json!("fine")), Some("ok:fine".to_string()));
         assert!(engine.take_warnings().is_empty());
     }
 
@@ -559,10 +533,7 @@ mod tests {
         assert!(!is_epoch(&json!(null)));
         assert_eq!(epoch_to_iso(&json!(0)), None);
         // epoch covering the 2020-02-29 leap day (verified with `date -u -r`)
-        assert_eq!(
-            epoch_to_iso(&json!(1_582_934_400)),
-            Some("2020-02-29T00:00:00Z".to_string())
-        );
+        assert_eq!(epoch_to_iso(&json!(1_582_934_400)), Some("2020-02-29T00:00:00Z".to_string()));
         // pre-epoch negative epoch is not in the supported magnitudes
         assert_eq!(epoch_to_iso(&json!(-1)), None);
     }

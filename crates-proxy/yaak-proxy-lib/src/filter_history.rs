@@ -27,9 +27,9 @@ pub fn list(db: &ProxyQueryManager) -> Result<Vec<FilterHistoryEntry>, String> {
     db.with_conn(|c| {
         let conn = c.conn().resolve();
         // Applying one again inserts it anew, so the newest row is the latest applied.
-        let Ok(mut stmt) = conn.prepare(
-            "SELECT filter, applied_at FROM filter_history ORDER BY rowid DESC LIMIT ?",
-        ) else {
+        let Ok(mut stmt) = conn
+            .prepare("SELECT filter, applied_at FROM filter_history ORDER BY rowid DESC LIMIT ?")
+        else {
             return Ok(Vec::new());
         };
         stmt.query_map([MAX_FILTERS as i64], |row| {
