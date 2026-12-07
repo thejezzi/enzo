@@ -200,7 +200,7 @@ pub fn har(entries: Vec<HarEntry>) -> Har {
         log: HarLog {
             version: "1.2".into(),
             creator: HarCreator {
-                name: "Yaak Proxy".into(),
+                name: "Enzo Proxy".into(),
                 version: env!("CARGO_PKG_VERSION").into(),
             },
             entries,

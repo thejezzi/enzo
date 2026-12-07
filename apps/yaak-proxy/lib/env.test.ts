@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vite-plus/test";
 import { defaultShell, environmentBlock, environmentExports } from "./env";
 
-const MAC_PATH = "/Users/me/Library/Application Support/app.yaak.proxy/ca/ca.pem";
+const MAC_PATH = "/Users/me/Library/Application Support/app.enzo.proxy/ca/ca.pem";
 
 describe("environmentExports", () => {
   test("points the proxy variables at the port and the CA variables at the certificate", () => {
@@ -36,16 +36,16 @@ describe("environmentBlock", () => {
   });
 
   test("PowerShell", () => {
-    const path = "C:\\Users\\O'Neil\\AppData\\Roaming\\app.yaak.proxy\\ca.pem";
+    const path = "C:\\Users\\O'Neil\\AppData\\Roaming\\app.enzo.proxy\\ca.pem";
     const lines = environmentBlock("powershell", 9090, path).split("\n");
     expect(lines[1]).toBe("$env:HTTPS_PROXY = 'http://127.0.0.1:9090'");
     expect(lines[5]).toBe(
-      "$env:NODE_EXTRA_CA_CERTS = 'C:\\Users\\O''Neil\\AppData\\Roaming\\app.yaak.proxy\\ca.pem'",
+      "$env:NODE_EXTRA_CA_CERTS = 'C:\\Users\\O''Neil\\AppData\\Roaming\\app.enzo.proxy\\ca.pem'",
     );
   });
 
   test("cmd", () => {
-    const path = "C:\\Program Files\\Yaak\\ca.pem";
+    const path = "C:\\Program Files\\Enzo\\ca.pem";
     const lines = environmentBlock("cmd", 9090, path).split("\n");
     expect(lines[0]).toBe(`set "HTTP_PROXY=http://127.0.0.1:9090"`);
     expect(lines[4]).toBe(`set "SSL_CERT_FILE=${path}"`);

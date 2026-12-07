@@ -285,7 +285,7 @@ impl OfflineStore {
         let db_path = data_dir.join(crate::db::PROXY_DB);
         if !db_path.exists() {
             return Err(format!(
-                "No captured traffic yet: {} does not exist. Start Yaak Proxy to capture some.",
+                "No captured traffic yet: {} does not exist. Start Enzo Proxy to capture some.",
                 db_path.display()
             ));
         }

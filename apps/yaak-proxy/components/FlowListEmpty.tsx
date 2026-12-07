@@ -63,7 +63,7 @@ export function PausedRow({ style }: { style?: React.CSSProperties }) {
 }
 
 /**
- * A query nothing matches: wider ones that do, each the query with one term left out, as Yaak's
+ * A query nothing matches: wider ones that do, each the query with one term left out, as Enzo's
  * sidebar answers, with how many each would match.
  */
 function NoResults({ text }: { text: string }) {

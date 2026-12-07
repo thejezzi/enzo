@@ -130,12 +130,12 @@ function CertificateRow() {
   const status = caStatus.data;
   if (status == null)
     return (
-      <SettingRow title="Certificate" description="Yaak Proxy CA">
+      <SettingRow title="Certificate" description="Enzo Proxy CA">
         {null}
       </SettingRow>
     );
   return (
-    <SettingRow title="Certificate" description="Yaak Proxy CA">
+    <SettingRow title="Certificate" description="Enzo Proxy CA">
       <div className="flex items-center gap-2">
         {status.trusted ? (
           <span className="flex items-center gap-1 text-sm text-success">

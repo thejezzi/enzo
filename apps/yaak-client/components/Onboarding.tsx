@@ -79,7 +79,7 @@ export function Onboarding() {
             <StartOption
               color="info"
               icon="flask"
-              title="Try Yaak with a real API"
+              title="Try Enzo with a real API"
               description="Ready-made requests you can send right away"
               busy={busy === "example"}
               disabled={busy != null}
@@ -98,7 +98,7 @@ export function Onboarding() {
 
           {showAlreadyUsing && (
             <div className="pt-5 border-t border-dashed border-border-subtle flex flex-col items-start gap-2.5">
-              <span className="text-sm text-text-subtle">Already using Yaak?</span>
+              <span className="text-sm text-text-subtle">Already using Enzo?</span>
               <div className="flex flex-wrap gap-2">
                 {capabilities.localFiles && (
                   <Button

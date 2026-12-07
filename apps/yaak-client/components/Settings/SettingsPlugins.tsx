@@ -341,7 +341,7 @@ function InstalledPlugins({ plugins, className }: { plugins: Plugin[]; className
   return plugins.length === 0 ? (
     <div className={classNames(className, "pb-4")}>
       <EmptyStateText className="text-center">
-        Plugins extend the functionality of Yaak.
+        Plugins extend the functionality of Enzo.
         <br />
         Add your first plugin to get started.
       </EmptyStateText>

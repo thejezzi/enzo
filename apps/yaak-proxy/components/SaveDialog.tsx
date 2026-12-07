@@ -24,24 +24,24 @@ import { useRpcQuery } from "../hooks/useRpcQuery";
 import { exportHar, saveDialogFlowAtom } from "../lib/flowActions";
 import { useShowToast } from "../lib/toast";
 
-const DOWNLOAD_URL = "https://yaak.app/download";
+const DOWNLOAD_URL = "https://enzo.app/download";
 const SAVE_FORM_ID = "save-flow-to-yaak";
 
-/** Save as Yaak request, for the flow in `saveDialogFlowAtom` */
+/** Save as Enzo request, for the flow in `saveDialogFlowAtom` */
 export function SaveDialog() {
   const [flow, setFlow] = useAtom(saveDialogFlowAtom);
   const workspaces = useRpcQuery("list_workspaces", {}, { enabled: flow != null, staleTime: 0 });
   const close = () => setFlow(null);
 
   if (flow == null) return null;
-  if (workspaces.data?.yaakFound === false) return <NoYaakDialog flow={flow} onClose={close} />;
+  if (workspaces.data?.yaakFound === false) return <NoEnzoDialog flow={flow} onClose={close} />;
   return (
     <Dialog
       open
       onClose={close}
       size="dynamic"
-      title="Save as Yaak Request"
-      description="A new request will be created in Yaak."
+      title="Save as Enzo Request"
+      description="A new request will be created in Enzo."
       className="w-[36rem]"
     >
       {workspaces.error != null ? (
@@ -79,7 +79,7 @@ function SaveForm({
   useEffect(() => setFolderId(""), [workspaceId]);
 
   const p = preview.data;
-  // Unnamed unless one is typed, as Yaak leaves a new request, which then shows its URL.
+  // Unnamed unless one is typed, as Enzo leaves a new request, which then shows its URL.
   const unnamed =
     p == null
       ? ""
@@ -113,7 +113,7 @@ function SaveForm({
   };
 
   if (workspaces.length === 0) {
-    return <Banner color="notice">Create a workspace in Yaak first.</Banner>;
+    return <Banner color="notice">Create a workspace in Enzo first.</Banner>;
   }
 
   if (p == null) {
@@ -230,8 +230,8 @@ function NoteRow({ warning, authorization }: { warning: string; authorization: b
   );
 }
 
-/** Without Yaak there is nothing to save into: say so, and offer HAR as a way to keep the flow */
-function NoYaakDialog({ flow, onClose }: { flow: Flow; onClose: () => void }) {
+/** Without Enzo there is nothing to save into: say so, and offer HAR as a way to keep the flow */
+function NoEnzoDialog({ flow, onClose }: { flow: Flow; onClose: () => void }) {
   const showToast = useShowToast();
   return (
     <Dialog open onClose={onClose} size="dynamic" className="w-[32rem]">
@@ -255,13 +255,13 @@ function NoYaakDialog({ flow, onClose }: { flow: Flow; onClose: () => void }) {
               }
             },
           },
-          { label: "Download Yaak", color: "primary", onClick: () => void openUrl(DOWNLOAD_URL) },
+          { label: "Download Enzo", color: "primary", onClick: () => void openUrl(DOWNLOAD_URL) },
         ]}
       />
       <div className="pt-6 pb-2">
-        <div className="text-lg font-semibold mb-1.5">Yaak Required</div>
+        <div className="text-lg font-semibold mb-1.5">Enzo Required</div>
         <div className="text-sm text-text-subtle leading-relaxed">
-          This flow will be saved as a request in one of Yaak's workspaces, but Yaak has not been
+          This flow will be saved as a request in one of Enzo's workspaces, but Enzo has not been
           opened on this computer.
         </div>
       </div>
@@ -304,7 +304,7 @@ function folderOptions(folders: FolderSummary[]): { id: string; name: string }[]
 function reasonLabel(reason: DropReason): string {
   switch (reason) {
     case "set_by_sending":
-      return "Yaak sets it when it sends the request.";
+      return "Enzo sets it when it sends the request.";
     case "hop_by_hop":
       return "It was only meant for the proxy.";
     case "body_decoded":
@@ -315,7 +315,7 @@ function reasonLabel(reason: DropReason): string {
 function droppedSummary(reasons: DropReason[]): string {
   const unique = [...new Set(reasons)];
   if (unique.length === 1 && unique[0] === "set_by_sending") {
-    return "Yaak sets these itself when it sends the request.";
+    return "Enzo sets these itself when it sends the request.";
   }
-  return "Yaak sets these, or they were meant for the proxy.";
+  return "Enzo sets these, or they were meant for the proxy.";
 }

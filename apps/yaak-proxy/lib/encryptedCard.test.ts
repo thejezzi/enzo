@@ -112,8 +112,8 @@ describe("the card of an encrypted connection", () => {
 
   test("names the host nothing on the list covers, its port only when not 443", () => {
     const list = [...user("host:api.stripe.com"), ...BUILT_INS];
-    expect(lineText(card({ list, flow: { ...tunnel, url: "t.yaak.app:443" } }).why)).toBe(
-      "**Encrypted Content:** Enable decryption to see requests to `t.yaak.app`",
+    expect(lineText(card({ list, flow: { ...tunnel, url: "t.enzo.app:443" } }).why)).toBe(
+      "**Encrypted Content:** Enable decryption to see requests to `t.enzo.app`",
     );
     expect(lineText(card({ list, flow: { ...tunnel, url: "home.ts.net:8317" } }).why)).toBe(
       "**Encrypted Content:** Enable decryption to see requests to `home.ts.net:8317`",
@@ -256,7 +256,7 @@ describe("the card of a refused handshake", () => {
       ["Retry", "next connection", null],
     ]);
     expect(c.actions[0]?.primary).toBe(true);
-    expect(c.foot).toEqual(["This host stays encrypted until Yaak Proxy is relaunched."]);
+    expect(c.foot).toEqual(["This host stays encrypted until Enzo Proxy is relaunched."]);
   });
 
   test("once no longer passed through, Retry goes and the foot says so", () => {

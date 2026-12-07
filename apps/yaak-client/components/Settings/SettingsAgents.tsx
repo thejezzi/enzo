@@ -53,7 +53,7 @@ export function SettingsAgents() {
   return (
     <SettingsPage
       title="Agents"
-      description="Connect AI coding agents like Claude Code and Cursor to Yaak."
+      description="Connect AI coding agents like Claude Code and Cursor to Enzo."
     >
       <SettingsList>
         <SettingsSection title={null}>
@@ -71,7 +71,7 @@ export function SettingsAgents() {
             <div className="flex items-center gap-2 py-3 text-sm text-text-subtle border-b border-border-subtle">
               <Icon icon="check" size="sm" color="success" />
               <span>
-                Yaak CLI <span className="text-text">{cliVersion.data}</span> is installed.
+                Enzo CLI <span className="text-text">{cliVersion.data}</span> is installed.
               </span>
             </div>
           ) : (
@@ -79,16 +79,16 @@ export function SettingsAgents() {
               <Banner color="info">
                 <div className="flex items-center gap-2 text text-text">
                   <Icon icon="square_terminal" color="info" />
-                  Install the Yaak CLI first
+                  Install the Enzo CLI first
                 </div>
                 <p className="mt-1 text-sm text-text-subtle">
-                  Agents launch it to reach Yaak, even with the app closed.
+                  Agents launch it to reach Enzo, even with the app closed.
                 </p>
                 <SettingSnippet className="mt-3" language="shell" snippet={CLI_INSTALL_COMMAND} />
                 <div className="mt-3 mb-1 flex items-center gap-4 text-sm">
                   <Link href="https://yaak.app/docs/cli">Docs</Link>
                   <span className="text-text-subtlest">
-                    Checks again when you come back to Yaak.
+                    Checks again when you come back to Enzo.
                   </span>
                 </div>
               </Banner>

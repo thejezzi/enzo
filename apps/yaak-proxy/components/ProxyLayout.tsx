@@ -67,7 +67,7 @@ export function ProxyLayout() {
         className="x-theme-appHeader bg-surface"
       >
         <HeaderTint color={tint} animate />
-        {/* Yaak's silhouette: the sidebar toggle and the state pill where Yaak has the toggle and
+        {/* Enzo's silhouette: the sidebar toggle and the state pill where Enzo has the toggle and
             the environment, the search where it names the request, then its icons. Only the
             controls take the pointer: everything around them, the traffic lights' corner
             included, falls through to the header, which drags the window. */}

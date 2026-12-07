@@ -145,7 +145,7 @@ async fn cmd_open_settings(
         &main,
         "/",
         SETTINGS_WINDOW_NAME,
-        "Yaak Proxy Settings",
+        "Enzo Proxy Settings",
         SETTINGS_WINDOW_SIZE,
         tab.as_deref().map(settings_tab_script),
         false,
@@ -261,7 +261,7 @@ pub fn run() {
                 let config = CreateWindowConfig {
                     url: "/",
                     label: MAIN_WINDOW_LABEL,
-                    title: "Yaak Proxy",
+                    title: "Enzo Proxy",
                     inner_size: Some((1000.0, 700.0)),
                     hidden: true,
                     hide_titlebar: true,

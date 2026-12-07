@@ -9,7 +9,7 @@ import type {
   SettingsView,
 } from "@yaakapp-internal/ui";
 
-/** Yaak's own defaults for the shared tabs, so the two apps start the same */
+/** Enzo's own defaults for the shared tabs, so the two apps start the same */
 export const DEFAULT_SETTINGS_VALUES: SettingsValues = {
   appearance: "system",
   themeLight: defaultLightTheme.id,
@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS_VALUES: SettingsValues = {
   coloredMethods: false,
   useNativeTitlebar: false,
   hideWindowControls: false,
-  // Early access ships on Yaak's beta tags, so the proxy follows beta until it goes stable
+  // Early access ships on Enzo's beta tags, so the proxy follows beta until it goes stable
   updateChannel: "beta",
   autoupdate: true,
   autoDownloadUpdates: true,
@@ -71,7 +71,7 @@ export function resolveAppearance(appearance: string, system: "light" | "dark"):
 }
 
 /**
- * The proxy's settings as the shared tabs render them. The proxy has Yaak's two themes, no
+ * The proxy's settings as the shared tabs render them. The proxy has Enzo's two themes, no
  * installed-font list or feedback prompts yet, and its license comes with the license work, so
  * those parts are left out, as are the Interface rows it doesn't act on. `updates` is null in
  * a build without the updater, which leaves its section out too.

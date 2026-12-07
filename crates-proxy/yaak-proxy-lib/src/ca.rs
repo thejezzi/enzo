@@ -8,7 +8,7 @@ use ts_rs::TS;
 pub struct CaStatus {
     /// macOS trusts this app's CA, so HTTPS flows can be decrypted.
     pub trusted: bool,
-    /// A certificate named "Yaak Proxy CA" is in a keychain: this one, or an older one.
+    /// A certificate named "Enzo Proxy CA" is in a keychain: this one, or an older one.
     pub installed: bool,
     pub cert_path: String,
 }
@@ -33,7 +33,7 @@ pub enum Trusted {
 }
 
 #[cfg(target_os = "macos")]
-const CA_NAME: &str = "Yaak Proxy CA";
+const CA_NAME: &str = "Enzo Proxy CA";
 #[cfg(target_os = "macos")]
 const SECURITY: &str = "/usr/bin/security";
 

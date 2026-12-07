@@ -5,7 +5,7 @@ describe("lockedLine", () => {
   test("points at the platform's key store when it refused", () => {
     const lock = { keychain: true, message: "Traffic is locked: anything" };
     expect(lockedLine(lock, "macos")).toBe(
-      "Allow Yaak Proxy to use its key in Keychain Access, then retry.",
+      "Allow Enzo Proxy to use its key in Keychain Access, then retry.",
     );
     expect(lockedLine(lock, "windows")).toContain("Credential Manager");
     expect(lockedLine(lock, "linux")).toContain("your keyring");

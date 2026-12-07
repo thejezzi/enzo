@@ -1,43 +1,74 @@
 # Rebranding-Grenze für Enzo
 
 Enzo ist ein Fork von [yaak](https://github.com/mountain-loop/yaak). Alle Änderungen an Namen,
-Identität und Icons bleiben auf eine kleine, klar begrenzte Menge an Dateien beschränkt. So
-lassen sich neue Upstream-Releases weiterhin per `git merge upstream/main` ohne dauerhafte
-Konflikte übernehmen.
+Identität und Icons bleiben auf eine klar begrenzte Menge an Dateien beschränkt. So lassen sich
+neue Upstream-Releases weiterhin per `git merge upstream/main` übernehmen, ohne dauerhafte
+Konflikte zu erzeugen.
 
-## Geänderte Dateien
+## Client (`crates-tauri/yaak-app-client`)
 
-- **App-Identität und Bundle:** `tauri.conf.json`, `tauri.development.conf.json`,
-  `tauri.release.conf.json`, `tauri.linux.conf.json`
-  - Produktname: `Enzo` (Entwicklung: `Enzo Dev`, Linux-Binary-Name: `enzo`)
-  - Bundle-ID: `app.enzo.desktop` (Entwicklung: `app.enzo.desktop.dev`)
-  - Deep-Link-Schema: `enzo://`
-  - Release-Features: nur `wry` (`updater` und `license` sind entfernt, ebenso Yaak-Endpoints,
-    Minisign-Schlüssel, Azure-Signing und Yaak-AppStream-Metadaten)
-- **Icons:** `enzo.svg` und `enzo-dev.svg` unter `crates-tauri/yaak-app-client/icons/` als
-  Vektorquellen für `icon.png`, `icon-dev.png` und die mit `npm run icons` erzeugten
-  Plattform-Assets unter `release/` und `dev/`
-- **Kein Kontakt zu Yaak-Servern:**
-  - `notifications.rs`: `maybe_check` beendet sich sofort, kein Abruf von `notify.yaak.app`
-  - `feedback.rs`: `send_feedback` beendet sich sofort, kein Versand an `api.yaak.app`
-  - `lib.rs`: `cmd_check_for_updates` gibt ohne das Feature `updater` direkt `false` zurück und
-    das Standard-Projektverzeichnis lautet `EnzoProjects`
-  - `window_menu.rs`: Menüpunkt `Give Feedback` im macOS-Hilfe-Menü entfernt
-  - `crates/yaak-api/src/lib.rs`: User-Agent auf `Enzo` und `EnzoCli` umgestellt
-- **Sichtbare App-Titel:** `index.html`, `openSettings.tsx`, `useSettingsView.ts`,
-  `useSyncWorkspaceRequestTitle.ts`, `SettingsDropdown.tsx`, `initGlobalListeners.tsx`
-- **Lizenz und Hinweise:** `LICENSE` bleibt unverändert (MIT-Copyright von Yaak bleibt
-  erhalten). `NOTICE.md` nennt die Herkunft und grenzt Enzo rechtlich von Yaak ab.
+- `tauri.conf.json`: `productName` Enzo, `identifier` `app.enzo.desktop`, Deep-Link-Schema
+  `enzo://`
+- `tauri.development.conf.json`: `productName` Enzo Dev, `identifier` `app.enzo.desktop.dev`
+- `tauri.linux.conf.json`: Binary-Name `enzo`
+- `tauri.release.conf.json`: nur das Feature `wry`. Entfernt sind `updater`, `license`, der
+  Minisign-Schlüssel, der Update-Endpoint, der Azure-Signing-Befehl und die
+  Yaak-AppStream-Metadaten. `createUpdaterArtifacts` ist `false`
+- `src/lib.rs`: Standard-Projektverzeichnis `EnzoProjects`, `cmd_check_for_updates` gibt ohne
+  das Feature `updater` sofort `false` zurück
+- `src/notifications.rs`: `maybe_check` beendet sich sofort (kein `notify.yaak.app`)
+- `src/feedback.rs`: `send_feedback` beendet sich sofort (kein `api.yaak.app`)
+- `src/window_menu.rs`: menüpunkt „Give Feedback" im macOS-Hilfemenü entfernt
 
-## Bewusst unverändert für einfaches Upstream-Mergen
+## Proxy (`crates-tauri/yaak-app-proxy`, `crates-proxy/yaak-proxy-lib`, `apps/yaak-proxy`)
 
-- Interne Crate-Namen (`yaak-*`), npm-Paketnamen (`@yaakapp-internal/*`) und Verzeichnispfade
-  (`crates/yaak-http`, `apps/yaak-client`, `crates-tauri/yaak-app-client`) bleiben unverändert.
-  Sie sind für Endanwender nicht sichtbar. Ein Umbenennen würde über 1.300 Stellen betreffen
-  und jeden Upstream-Merge blockieren.
-- Die Crates `crates-tauri/yaak-license` und `crates-tauri/yaak-updater` bleiben im Repository
-  liegen, werden im Release-Build aber nicht aktiviert. `yaak-license` wird ohne das Feature
-  `license` nicht gelinkt.
+- `tauri.conf.json`: `productName` Enzo Proxy, `identifier` `app.enzo.proxy`
+- `tauri.development.conf.json`: `productName` Enzo Proxy Dev, `identifier` `app.enzo.proxy.dev`
+- `tauri.release.conf.json`: keine Features, kein Updater, kein Minisign-Schlüssel
+- `tauri.bundle.conf.json` und `macos/app.enzo.proxy.helper.plist`: LaunchDaemon-Plist auf
+  `app.enzo.proxy.helper` umbenannt, Log-Pfad `/Library/Logs/app.enzo.proxy.helper.log`
+- `yaak-proxy-lib/src/ca.rs`: Zertifikatsname im Schlüsselbund `Enzo Proxy CA`
+- `yaak-proxy-lib/src/har.rs`: HAR-Export nennt als Ersteller `Enzo Proxy` (Golden-Fixture
+  mitgezogen)
+- `apps/yaak-proxy`: sichtbare Texte auf Enzo umgestellt („Save to Enzo", „Enzo Request ID",
+  „Enzo Required", …)
+
+## Icons
+
+`crates-tauri/yaak-app-client/icons/enzo.svg` und `enzo-dev.svg` sind die Vektorquellen für
+`icon.png` und `icon-dev.png`. Alle Plattform-Assets unter `release/` und `dev/` werden daraus
+mit `npm run icons` erzeugt. Das Motiv ist ein grinsender Gecko in weißer Silhouette auf einem
+Verlaufs-Tile, das die Yaak-Geometrie übernimmt (Rundung 186, Inset 97 auf 1024, Emblemkreis
+r=320, Ringstärke 44).
+
+## Sichtbare App-Texte
+
+`apps/yaak-client/index.html`, `commands/openSettings.tsx`, `hooks/useSettingsView.ts`,
+`hooks/useSyncWorkspaceRequestTitle.ts`, `components/SettingsDropdown.tsx`,
+`lib/initGlobalListeners.tsx`, `components/Onboarding.tsx`,
+`components/Settings/SettingsAgents.tsx`, `components/Settings/SettingsPlugins.tsx`,
+`components/Settings/SettingsProxy.tsx`, `components/git/GitDropdown.tsx`,
+`components/CloneGitRepositoryDialog.tsx`, `lib/confirmWebProxy.tsx`, `vite.config.ts`,
+`web/og.html`, `packages/ui/.../settings/SettingsGeneral.tsx`,
+`packages/ui/.../viewers/WebPageViewer.tsx`.
+
+Im Hauptmenü sind „Create Run Button", „Purchase License", „Feedback" und „Changelog"
+ausgeblendet, weil sie Yaak-Dienste öffnen würden.
+
+`crates/yaak-api/src/lib.rs`: User-Agent `Enzo` beziehungsweise `EnzoCli`.
+
+## Bewusst unverändert, damit Upstream-Merges sauber bleiben
+
+- Interne Crate-Namen (`yaak-*`), npm-Pakete (`@yaakapp-internal/*`) und Verzeichnispfade
+  (`crates/yaak-http`, `apps/yaak-client`, `crates-tauri/yaak-app-client`). Sie sind für
+  Endanwender nicht sichtbar, ein Umbenennen beträfe über 1.300 Stellen.
+- Die Pakete `crates-tauri/yaak-license` und `crates-tauri/yaak-updater` bleiben im Baum, werden
+  aber nicht gelinkt.
+- Texte zum kommerziellen Yaak-Lizenzmodell (`CommercialUseBanner`, `LicenseSettings`) stehen
+  hinter `appInfo.featureLicense`, das in Enzo-Builds immer `false` ist. Sie können nicht
+  erscheinen.
+- `ImportSourceList` nennt weiterhin „Yaak exports", weil damit der Import von Dateien aus der
+  echten Yaak-App gemeint ist.
 
 ## Icons neu erzeugen
 
@@ -51,7 +82,7 @@ npm run icons
 
 ## Datenverzeichnis nach der neuen Bundle-ID
 
-Durch die neue Bundle-ID `app.enzo.desktop.dev` legt die Entwicklungs-App ein eigenes
-Datenverzeichnis an (`~/Library/Application Support/app.enzo.desktop.dev`). Bestehende
-Workspaces aus `~/Library/Application Support/app.yaak.desktop.dev` bleiben unangetastet und
-lassen sich bei Bedarf durch Kopieren von `db.sqlite` und `blobs.sqlite` übernehmen.
+Die neue Bundle-ID `app.enzo.desktop.dev` legt ein eigenes Datenverzeichnis an
+(`~/Library/Application Support/app.enzo.desktop.dev`). Bestehende Workspaces unter
+`~/Library/Application Support/app.yaak.desktop.dev` bleiben unberührt und lassen sich durch
+Kopieren von `db.sqlite` und `blobs.sqlite` übernehmen.

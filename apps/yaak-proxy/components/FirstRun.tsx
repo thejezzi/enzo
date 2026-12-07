@@ -46,7 +46,7 @@ export function FirstRun() {
   return (
     <div className="grid place-items-center h-full px-10 pb-16 pt-6">
       <div className="w-full max-w-[40rem]">
-        <div className="text-xl font-semibold mb-1.5">Set up Yaak Proxy</div>
+        <div className="text-xl font-semibold mb-1.5">Set up Enzo Proxy</div>
         <div className="text-text-subtle text-sm leading-relaxed mb-4">
           {systemSupported
             ? "Traffic from every app on this Mac will be recorded."
@@ -62,7 +62,7 @@ export function FirstRun() {
                 otherOwner && !systemOn
                   ? proxyState?.otherOwner?.owner === "cli"
                     ? "Take over from the CLI to change this."
-                    : "Quit the other Yaak Proxy to use this one."
+                    : "Quit the other Enzo Proxy to use this one."
                   : systemSwitch.description
               }
               action={
@@ -141,7 +141,7 @@ export function FirstRun() {
           Recorded traffic is encrypted on disk.
           <IconTooltip
             iconSize="sm"
-            content="The key is kept in the system keychain, so the system may ask to let Yaak Proxy use it."
+            content="The key is kept in the system keychain, so the system may ask to let Enzo Proxy use it."
           />
         </div>
       </div>

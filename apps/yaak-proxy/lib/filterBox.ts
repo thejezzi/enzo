@@ -1,5 +1,5 @@
 /**
- * The search box composes a filter, then applies it, as Yaak's URL bar composes a request: the
+ * The search box composes a filter, then applies it, as Enzo's URL bar composes a request: the
  * draft is what the box holds, the applied filter what the list shows.
  */
 export interface FilterBox {

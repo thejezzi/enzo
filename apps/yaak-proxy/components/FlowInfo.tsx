@@ -79,7 +79,7 @@ export function FlowInfo({ flow }: { flow: Flow }) {
         {[
           row("number", "Number", `#${flow.number}`, { copy: true }),
           row("id", "ID", flow.id, { copy: true }),
-          row("saved", "Yaak Request ID", flow.savedRequestId, { copy: true }),
+          row("saved", "Enzo Request ID", flow.savedRequestId, { copy: true }),
         ]}
       </Section>
       <Timeline flow={flow} />

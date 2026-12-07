@@ -24,12 +24,12 @@ export function confirmWebProxy(): Promise<boolean> {
 
   const confirmation = showConfirm({
     id: "web-proxy-consent",
-    title: "Requests in Yaak Web use a proxy",
+    title: "Requests in Enzo Web use a proxy",
     confirmText: "Send via Proxy",
     description: (
       <div className="space-y-3">
         <p>
-          Yaak Web sends requests through a hosted proxy. Request and response data, including
+          Enzo Web sends requests through a hosted proxy. Request and response data, including
           credentials, pass through the server shown below.
         </p>
         <p>

@@ -3183,7 +3183,7 @@ async fn count_saved_queries(
 // -- Event loop --
 
 /// Why the engine cannot be taken over from another app.
-pub const ANOTHER_APP_OWNS: &str = "Quit the other Yaak Proxy to use this one.";
+pub const ANOTHER_APP_OWNS: &str = "Quit the other Enzo Proxy to use this one.";
 
 /// How long taking over waits for the owner to let go of the engine.
 const TAKE_OVER_WAIT: Duration = Duration::from_secs(10);
@@ -3221,10 +3221,10 @@ const MESSAGE_BATCH: usize = 256;
 const DUE_CHECK_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Why a stream still open when the engine stopped ended.
-const STOPPED_MID_STREAM: &str = "Yaak Proxy stopped before the stream ended";
+const STOPPED_MID_STREAM: &str = "Enzo Proxy stopped before the stream ended";
 
 /// Why a tunnel still open when the engine stopped ended.
-const STOPPED_MID_TUNNEL: &str = "Yaak Proxy stopped before the connection closed";
+const STOPPED_MID_TUNNEL: &str = "Enzo Proxy stopped before the connection closed";
 
 /// Why a failed handshake's or connection's flow can't be saved as a request.
 pub(crate) const NOT_A_REQUEST: &str = "The connection failed before any request was sent";

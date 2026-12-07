@@ -84,7 +84,7 @@ const ARRIVAL_MS = 1400;
 /** Most flows arriving together that still tint; more is a burst */
 const ARRIVAL_MAX_BATCH = 5;
 
-/** `h-xs`, the height of Yaak's event rows and menu items, in pixels at the root font size */
+/** `h-xs`, the height of Enzo's event rows and menu items, in pixels at the root font size */
 function rowHeight(): number {
   const root = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 15;
   return Math.round(1.8 * root);
@@ -935,7 +935,7 @@ function FlowMark({ flow }: { flow: Flow }) {
   if (flow.tunnelled) states.push(encryptedReason(flow));
   if (open) states.push("Streaming");
   if (flow.responseTruncated) states.push("Body truncated at the capture limit");
-  if (flow.savedRequestId != null) states.push("Saved to Yaak");
+  if (flow.savedRequestId != null) states.push("Saved to Enzo");
   const mark = (
     <span className="flex items-center justify-center">
       {rejected ? (

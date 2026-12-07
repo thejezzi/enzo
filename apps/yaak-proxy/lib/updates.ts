@@ -15,9 +15,9 @@ import { broadcast, command, onWindowFocus, subscribeHere } from "./tauri";
 
 type Store = ReturnType<typeof createStore>;
 
-const APP_NAME = "Yaak Proxy";
+const APP_NAME = "Enzo Proxy";
 
-/** The events the updater sends the window that checked, as Yaak's are named */
+/** The events the updater sends the window that checked, as Enzo's are named */
 const UPDATE_AVAILABLE_EVENT = "update_available";
 const UPDATE_INSTALLED_EVENT = "update_installed";
 /** Where an update already in hand stands, for a check asked for meanwhile */
@@ -26,7 +26,7 @@ const UPDATE_STATE_EVENT = "update_state";
 /** The app menu's Check for Updates…, sent to the window it was chosen in */
 const CHECK_FOR_UPDATES_EVENT = "menu_check_for_updates";
 
-/** How long after launch, or the window coming forward, a background check waits, as Yaak's */
+/** How long after launch, or the window coming forward, a background check waits, as Enzo's */
 const BACKGROUND_CHECK_DELAY_MS = 3000;
 
 /** A check the user asked for is running, for the Settings button's spinner */
@@ -87,7 +87,7 @@ function checkInBackground(store: Store) {
   );
 }
 
-/** Offers an update the backend found, as Yaak does, and answers it */
+/** Offers an update the backend found, as Enzo does, and answers it */
 async function offerUpdate(store: Store, info: UpdateInfo) {
   const { replyEventId } = info;
   const reply = (response: UpdateResponse) => broadcast(replyEventId, response);
