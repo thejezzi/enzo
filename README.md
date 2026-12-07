@@ -13,32 +13,38 @@ GraphQL, Server-Sent Events, WebSockets und gRPC in allen vier Streaming-Modi. R
 wahlweise auf dem eigenen Rechner oder auf einem Server, der im selben Netzwerk steht wie die
 Ziel-APIs.
 
-## Was dieser Fork ändert
+## Unterschiede zu Yaak
 
-Gegenüber Yaak kommen vier Bausteine dazu:
+**Server-Ausführung** — `crates-server/enzo-server` nimmt Ausführungsaufträge entgegen und
+streamt die Antwort als Ereignisstrom zurück. Ein Schalter im Workspace stellt ein, ob ein
+Request lokal oder auf dem Server läuft. Beide Wege benutzen dieselbe Engine (`yaak-http`,
+`yaak-grpc`).
 
-**Server-Ausführung** — `crates-server/pharago-server` nimmt Ausführungsaufträge entgegen und
-liefert Antworten als Ereignisstrom zurück. Im Client schaltet ein Schalter pro Workspace
-zwischen lokaler und entfernter Ausführung um; eine Timeline zeigt Status, Header, Nachrichten
-und Trailer in der Reihenfolge ihres Eintreffens. Ausgeführt wird über dieselbe Engine wie lokal
-(`yaak-http`, `yaak-grpc`), damit sich beide Wege gleich verhalten.
+**Anmeldung und geteilte Workspaces** — Der Server authentifiziert über OIDC mit Authorization
+Code und PKCE, verwaltet Sessions und vergibt Rollen pro Workspace. Der Client öffnet dafür
+den Systembrowser.
 
-**Benutzer und geteilte Workspaces** — Der Server authentifiziert über OIDC mit Authorization
-Code und PKCE, führt Sessions und kennt Rollen für Workspaces. Der Client meldet sich über den
-Systembrowser an; das Session-Token ersetzt das manuelle Eintragen eines Tokens.
+**Lua-Scripts** — Lua-Skripte pro Workspace, live editierbar. Sie liefern Anmerkungen an
+Feldern, etwa Unix-Zeitstempel als lesbares Datum, und eigene Abschnitte unter der Antwort.
+Die Engine läuft in einer Sandbox ohne Dateisystem, Prozesse und Netzwerk, mit Limit für
+Instruktionen und Speicher.
 
-**Scripts** — Lua-Skripte im Client, pro Workspace gespeichert und live editierbar. Sie liefern
-Daten, die der Host in die bestehende Oberfläche rendert: Anmerkungen an Feldern (etwa
-Unix-Zeitstempel als lesbares Datum) und eigene Abschnitte unter der Antwort. Die Engine läuft
-in einer Sandbox ohne Dateisystem, Prozesse oder Netzwerk, mit Limit für Instruktionen und
-Speicher.
+## Lokal installieren
 
-**Eigene Identität** — Der Fork heißt Enzo, hat eigene Bundle-IDs, ein eigenes Icon und spricht
-keine Yaak-Server an. Details in `docs/REBRAND.md`.
+Enzo wird nicht ausgeliefert, sondern lokal gebaut. Voraussetzungen: Node.js 24 oder neuer,
+Rust, Vite+ (`vp`).
+
+```bash
+npm install
+npm run client:bundle
+```
+
+Der erste Lauf kompiliert alles und dauert einige Minuten. Die Installationspakete liegen
+unter `target/release/bundle/`: unter macOS `macos/Enzo.app` und `dmg/Enzo_*.dmg`, unter
+Windows der NSIS-Installer in `nsis/`, unter Linux `deb/`, `rpm/` oder `appimage/`. Die App
+ist unsigniert. Beim ersten Start unter macOS Rechtsklick → Öffnen wählen.
 
 ## Entwickeln
-
-Voraussetzungen: Node.js 24 oder neuer, Rust, Vite+ (`vp`).
 
 ```bash
 npm install
@@ -47,16 +53,16 @@ npm run client:dev
 ```
 
 `client:dev` kompiliert das Tauri-Backend und öffnet das Fenster gegen den Vite-Server auf
-`localhost:1420`. Der erste Lauf dauert einige Minuten.
+`localhost:1420`. Details zum Setup stehen in `DEVELOPMENT.md`.
 
-| Befehl                                               | Zweck                                                  |
-| ---------------------------------------------------- | ------------------------------------------------------ |
-| `cargo test --workspace --features wry`              | Alle Rust-Tests                                        |
-| `npx tsc --noEmit -p apps/yaak-client/tsconfig.json` | Typecheck des Clients                                  |
-| `npx vp test --run apps/yaak-client`                 | Client-Tests                                           |
-| `cargo run -p pharago-server`                        | Ausführungsserver auf `:24080`                         |
-| `cargo run -p pharago-test-oidc`                     | Lokaler OIDC-Testanbieter auf `:8619`                  |
-| `npm run icons`                                      | Icon-Assets aus `enzo.svg` und `enzo-dev.svg` erzeugen |
+| Befehl                                               | Zweck                               |
+| ---------------------------------------------------- | ----------------------------------- |
+| `cargo test --workspace --features wry`              | Alle Rust-Tests                     |
+| `npx tsc --noEmit -p apps/yaak-client/tsconfig.json` | Typecheck des Clients               |
+| `npx vp test --run apps/yaak-client`                 | Client-Tests                        |
+| `cargo run -p enzo-server`                           | Ausführungsserver auf `:24080`      |
+| `cargo run -p enzo-test-oidc`                        | OIDC-Testanbieter auf `:8619`       |
+| `npm run icons`                                      | Icon-Assets aus `enzo.svg` erzeugen |
 
 ## Aufbau
 
@@ -66,16 +72,12 @@ crates-server/     Ausführungsserver, OIDC-Modul, Testanbieter
 crates-tauri/      Desktop-Hüllen für Client und Proxy
 apps/              Oberflächen für Client und Proxy
 packages/          Geteilte Frontend-Pakete
-vendor/            Yaak-Kern-Crates, unverändert, damit der Baum für sich baut
+plugins/           Mitgelieferte Plugins (Auth, Import, Template-Funktionen)
 ```
 
-## Upstream
-
-Der Fork folgt Yaak. Neue Versionen kommen per `git merge upstream/main`. Was dabei bewusst
-unverändert bleibt, damit Merges sauber bleiben, steht in `docs/REBRAND.md` — dort sind auch die
-Dateien genannt, die beim Auflösen von Konflikten unsere Zeilen behalten müssen.
+Interne Crate- und Paketnamen heißen weiterhin `yaak-*`. Das hält Upstream-Merges sauber.
+Details stehen in `docs/REBRAND.md`.
 
 ## Lizenz
 
-MIT. Der ursprüngliche Copyright-Hinweis von Yaak bleibt in `LICENSE` erhalten. Herkunft,
-Nicht-Verbindung zu Yaak und die abgeschalteten Yaak-Dienste stehen in `NOTICE.md`.
+MIT, siehe [LICENSE](LICENSE).
