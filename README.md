@@ -1,80 +1,81 @@
 <p align="center">
-  <a href="https://github.com/JamesIves/github-sponsors-readme-action">
-    <img width="200px" src="https://github.com/mountain-loop/yaak/raw/main/crates-tauri/yaak-app-client/icons/icon.png">
-  </a>
+  <img width="180px" src="crates-tauri/yaak-app-client/icons/icon.png" alt="Enzo">
 </p>
 
-<h1 align="center">
-  💫 Yaak ➟ Desktop API Client 💫
-</h1>
+<h1 align="center">Enzo</h1>
 
 <p align="center">
-    A fast, privacy-first API client for REST, GraphQL, SSE, WebSocket, and gRPC – built with Tauri, Rust, and React.
-</p>
-<p align="center">
- Development is funded by community-purchased <a href="https://yaak.app/pricing">licenses</a>. You can also <a href="https://github.com/sponsors/gschier">become a sponsor</a> to have your logo appear below. 💖
-</p>
-<br>
-
-<p align="center">
-  <!-- sponsors-premium --><a href="https://github.com/MVST-Solutions"><img src="https:&#x2F;&#x2F;github.com&#x2F;MVST-Solutions.png" width="80px" alt="User avatar: MVST-Solutions" /></a>&nbsp;&nbsp;<a href="https://github.com/dharsanb"><img src="https:&#x2F;&#x2F;github.com&#x2F;dharsanb.png" width="80px" alt="User avatar: dharsanb" /></a>&nbsp;&nbsp;<a href="https://github.com/railwayapp"><img src="https:&#x2F;&#x2F;github.com&#x2F;railwayapp.png" width="80px" alt="User avatar: railwayapp" /></a>&nbsp;&nbsp;<a href="https://github.com/caseyamcl"><img src="https:&#x2F;&#x2F;github.com&#x2F;caseyamcl.png" width="80px" alt="User avatar: caseyamcl" /></a>&nbsp;&nbsp;<a href="https://github.com/bytebase"><img src="https:&#x2F;&#x2F;github.com&#x2F;bytebase.png" width="80px" alt="User avatar: bytebase" /></a>&nbsp;&nbsp;<a href="https://github.com/rauchg"><img src="https:&#x2F;&#x2F;github.com&#x2F;rauchg.png" width="80px" alt="User avatar: rauchg" /></a>&nbsp;&nbsp;<a href="https://github.com/"><img src="https:&#x2F;&#x2F;raw.githubusercontent.com&#x2F;JamesIves&#x2F;github-sponsors-readme-action&#x2F;dev&#x2F;.github&#x2F;assets&#x2F;placeholder.png" width="80px" alt="User avatar: " /></a>&nbsp;&nbsp;<!-- sponsors-premium -->
-</p>
-<p align="center">
-  <!-- sponsors-base --><a href="https://github.com/seanwash"><img src="https:&#x2F;&#x2F;github.com&#x2F;seanwash.png" width="50px" alt="User avatar: seanwash" /></a>&nbsp;&nbsp;<a href="https://github.com/jerath"><img src="https:&#x2F;&#x2F;github.com&#x2F;jerath.png" width="50px" alt="User avatar: jerath" /></a>&nbsp;&nbsp;<a href="https://github.com/itsa-sh"><img src="https:&#x2F;&#x2F;github.com&#x2F;itsa-sh.png" width="50px" alt="User avatar: itsa-sh" /></a>&nbsp;&nbsp;<a href="https://github.com/dmmulroy"><img src="https:&#x2F;&#x2F;github.com&#x2F;dmmulroy.png" width="50px" alt="User avatar: dmmulroy" /></a>&nbsp;&nbsp;<a href="https://github.com/timcole"><img src="https:&#x2F;&#x2F;github.com&#x2F;timcole.png" width="50px" alt="User avatar: timcole" /></a>&nbsp;&nbsp;<a href="https://github.com/VLZH"><img src="https:&#x2F;&#x2F;github.com&#x2F;VLZH.png" width="50px" alt="User avatar: VLZH" /></a>&nbsp;&nbsp;<a href="https://github.com/terasaka2k"><img src="https:&#x2F;&#x2F;github.com&#x2F;terasaka2k.png" width="50px" alt="User avatar: terasaka2k" /></a>&nbsp;&nbsp;<a href="https://github.com/andriyor"><img src="https:&#x2F;&#x2F;github.com&#x2F;andriyor.png" width="50px" alt="User avatar: andriyor" /></a>&nbsp;&nbsp;<a href="https://github.com/majudhu"><img src="https:&#x2F;&#x2F;github.com&#x2F;majudhu.png" width="50px" alt="User avatar: majudhu" /></a>&nbsp;&nbsp;<a href="https://github.com/axelrindle"><img src="https:&#x2F;&#x2F;github.com&#x2F;axelrindle.png" width="50px" alt="User avatar: axelrindle" /></a>&nbsp;&nbsp;<a href="https://github.com/jirizverina"><img src="https:&#x2F;&#x2F;github.com&#x2F;jirizverina.png" width="50px" alt="User avatar: jirizverina" /></a>&nbsp;&nbsp;<a href="https://github.com/chip-well"><img src="https:&#x2F;&#x2F;github.com&#x2F;chip-well.png" width="50px" alt="User avatar: chip-well" /></a>&nbsp;&nbsp;<a href="https://github.com/GRAYAH"><img src="https:&#x2F;&#x2F;github.com&#x2F;GRAYAH.png" width="50px" alt="User avatar: GRAYAH" /></a>&nbsp;&nbsp;<a href="https://github.com/flashblaze"><img src="https:&#x2F;&#x2F;github.com&#x2F;flashblaze.png" width="50px" alt="User avatar: flashblaze" /></a>&nbsp;&nbsp;<a href="https://github.com/Frostist"><img src="https:&#x2F;&#x2F;github.com&#x2F;Frostist.png" width="50px" alt="User avatar: Frostist" /></a>&nbsp;&nbsp;<a href="https://github.com/PurplProto"><img src="https:&#x2F;&#x2F;github.com&#x2F;PurplProto.png" width="50px" alt="User avatar: PurplProto" /></a>&nbsp;&nbsp;<!-- sponsors-base -->
+  Desktop-Client für REST und gRPC, gebaut mit Tauri, Rust und React.
 </p>
 
-![Yaak API Client](https://yaak.app/static/screenshot.png)
+Enzo ist ein Fork von [Yaak](https://github.com/mountain-loop/yaak). Der Client spricht HTTP,
+GraphQL, Server-Sent Events, WebSockets und gRPC in allen vier Streaming-Modi. Requests laufen
+wahlweise auf dem eigenen Rechner oder auf einem Server, der im selben Netzwerk steht wie die
+Ziel-APIs.
 
-## Install
+## Was dieser Fork ändert
 
-Download Yaak for macOS, Windows, or Linux from [yaak.app/download](https://yaak.app/download). Package managers and other install methods are in the [installation docs](https://yaak.app/docs/getting-started/installation).
+Gegenüber Yaak kommen vier Bausteine dazu:
 
-## Features
+**Server-Ausführung** — `crates-server/pharago-server` nimmt Ausführungsaufträge entgegen und
+liefert Antworten als Ereignisstrom zurück. Im Client schaltet ein Schalter pro Workspace
+zwischen lokaler und entfernter Ausführung um; eine Timeline zeigt Status, Header, Nachrichten
+und Trailer in der Reihenfolge ihres Eintreffens. Ausgeführt wird über dieselbe Engine wie lokal
+(`yaak-http`, `yaak-grpc`), damit sich beide Wege gleich verhalten.
 
-Yaak is an offline-first API client designed to stay out of your way while giving you everything you need when you need it.
-Built with [Tauri](https://tauri.app), Rust, and React, it’s fast, lightweight, and private. No telemetry, no VC funding, and no cloud lock-in.
+**Benutzer und geteilte Workspaces** — Der Server authentifiziert über OIDC mit Authorization
+Code und PKCE, führt Sessions und kennt Rollen für Workspaces. Der Client meldet sich über den
+Systembrowser an; das Session-Token ersetzt das manuelle Eintragen eines Tokens.
 
-### 🌐 Work with any API
+**Scripts** — Lua-Skripte im Client, pro Workspace gespeichert und live editierbar. Sie liefern
+Daten, die der Host in die bestehende Oberfläche rendert: Anmerkungen an Feldern (etwa
+Unix-Zeitstempel als lesbares Datum) und eigene Abschnitte unter der Antwort. Die Engine läuft
+in einer Sandbox ohne Dateisystem, Prozesse oder Netzwerk, mit Limit für Instruktionen und
+Speicher.
 
-- Import collections from Postman, Insomnia, OpenAPI, Swagger, or Curl.
-- Send requests via REST, GraphQL, gRPC, WebSocket, or Server-Sent Events.
-- Filter and inspect responses with JSONPath or XPath.
+**Eigene Identität** — Der Fork heißt Enzo, hat eigene Bundle-IDs, ein eigenes Icon und spricht
+keine Yaak-Server an. Details in `docs/REBRAND.md`.
 
-### 🔐 Stay secure
+## Entwickeln
 
-- Use OAuth 2.0, JWT, Basic Auth, or custom plugins for authentication.
-- Secure sensitive values with encrypted secrets.
-- Store secrets in your OS keychain.
+Voraussetzungen: Node.js 24 oder neuer, Rust, Vite+ (`vp`).
 
-### ☁️ Organize & collaborate
+```bash
+npm install
+npm run bootstrap
+npm run client:dev
+```
 
-- Group requests into workspaces and nested folders.
-- Use environment variables to switch between dev, staging, and prod.
-- Mirror workspaces to your filesystem for versioning in Git or syncing with Dropbox.
+`client:dev` kompiliert das Tauri-Backend und öffnet das Fenster gegen den Vite-Server auf
+`localhost:1420`. Der erste Lauf dauert einige Minuten.
 
-### 🧩 Extend & customize
+| Befehl                                               | Zweck                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------ |
+| `cargo test --workspace --features wry`              | Alle Rust-Tests                                        |
+| `npx tsc --noEmit -p apps/yaak-client/tsconfig.json` | Typecheck des Clients                                  |
+| `npx vp test --run apps/yaak-client`                 | Client-Tests                                           |
+| `cargo run -p pharago-server`                        | Ausführungsserver auf `:24080`                         |
+| `cargo run -p pharago-test-oidc`                     | Lokaler OIDC-Testanbieter auf `:8619`                  |
+| `npm run icons`                                      | Icon-Assets aus `enzo.svg` und `enzo-dev.svg` erzeugen |
 
-- Insert dynamic values like UUIDs or timestamps with template tags.
-- Pick from built-in themes or build your own.
-- Create plugins to extend authentication, template tags, or the UI.
+## Aufbau
 
-## Contribution Policy
+```
+crates/            Kern-Bibliotheken (HTTP, gRPC, Modelle, Templates, TLS, …)
+crates-server/     Ausführungsserver, OIDC-Modul, Testanbieter
+crates-tauri/      Desktop-Hüllen für Client und Proxy
+apps/              Oberflächen für Client und Proxy
+packages/          Geteilte Frontend-Pakete
+vendor/            Yaak-Kern-Crates, unverändert, damit der Baum für sich baut
+```
 
-> [!IMPORTANT]
-> Community PRs are currently limited to bug fixes.
-> If your PR is not a bug fix, link the [feedback item](https://yaak.app/feedback) where @gschier explicitly gave you permission to work on it.
-> See [`CONTRIBUTING.md`](CONTRIBUTING.md) for policy details and [`DEVELOPMENT.md`](DEVELOPMENT.md) for local setup.
+## Upstream
 
-## Useful Resources
+Der Fork folgt Yaak. Neue Versionen kommen per `git merge upstream/main`. Was dabei bewusst
+unverändert bleibt, damit Merges sauber bleiben, steht in `docs/REBRAND.md` — dort sind auch die
+Dateien genannt, die beim Auflösen von Konflikten unsere Zeilen behalten müssen.
 
-- [Feedback and Bug Reports](https://feedback.yaak.app)
-- [Documentation](https://yaak.app/docs)
-- [Yaak vs Postman](https://yaak.app/alternatives/postman)
-- [Yaak vs Bruno](https://yaak.app/alternatives/bruno)
-- [Yaak vs Insomnia](https://yaak.app/alternatives/insomnia)
+## Lizenz
 
-## License
-
-The source is [MIT licensed](LICENSE) and can be built and run for free, for both personal and commercial use.
-
-The prebuilt binaries follow Yaak's [pricing terms](https://yaak.app/pricing): free for personal use, license required for commercial use.
+MIT. Der ursprüngliche Copyright-Hinweis von Yaak bleibt in `LICENSE` erhalten. Herkunft,
+Nicht-Verbindung zu Yaak und die abgeschalteten Yaak-Dienste stehen in `NOTICE.md`.
