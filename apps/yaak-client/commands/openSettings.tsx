@@ -41,7 +41,7 @@ export const openSettings = createFastMutation<void, string, SettingsTabWithSubt
     await rpc("cmd_new_child_window", {
       url: location.href,
       label: "settings",
-      title: "Yaak Settings",
+      title: "Enzo Settings",
       innerSize: [750, 600],
     });
   },

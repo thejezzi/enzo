@@ -141,7 +141,7 @@ export function initGlobalListeners() {
 
   // A check asked for while an update is already in hand says where it stands
   platform.listen<UpdateState>("update_state", (state) => {
-    showUpdateStateToastIn(jotaiStore, { appName: "Yaak", state });
+    showUpdateStateToastIn(jotaiStore, { appName: "Enzo", state });
   });
 
   platform.listen<YaakNotification>("notification", (payload) => {
@@ -158,7 +158,7 @@ export function initGlobalListeners() {
 
 function showUpdateInstalledToast(version: string) {
   showUpdateInstalledToastIn(jotaiStore, {
-    appName: "Yaak",
+    appName: "Enzo",
     version,
     onRelaunch: () => rpc("cmd_restart", {}),
   });
@@ -176,7 +176,7 @@ async function showUpdateAvailableToast(updateInfo: UpdateInfo) {
   }
 
   showUpdateAvailableToastIn(jotaiStore, {
-    appName: "Yaak",
+    appName: "Enzo",
     update: updateInfo,
     whatsNewUrl: `https://yaak.app/changelog/${version}`,
     downloadUrl: "https://yaak.app/download",

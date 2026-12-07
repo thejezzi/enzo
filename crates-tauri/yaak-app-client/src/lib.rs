@@ -179,7 +179,7 @@ async fn cmd_metadata<R: Runtime>(app_handle: AppHandle<R>) -> YaakResult<AppMet
     let app_log_dir = app_handle.path().app_log_dir()?;
     let vendored_plugin_dir =
         app_handle.path().resolve("vendored/plugins", BaseDirectory::Resource)?;
-    let default_project_dir = app_handle.path().home_dir()?.join("YaakProjects");
+    let default_project_dir = app_handle.path().home_dir()?.join("EnzoProjects");
     let cli_version = detect_cli_version().await;
     Ok(AppMetaData {
         is_dev: is_dev(),
@@ -1188,10 +1188,14 @@ async fn cmd_new_main_window<R: Runtime>(app_handle: AppHandle<R>, url: &str) ->
     Ok(())
 }
 
+#[allow(unreachable_code, unused_variables)]
 async fn cmd_check_for_updates<R: Runtime>(
     window: WebviewWindow<R>,
     yaak_updater: State<'_, Mutex<YaakUpdater>>,
 ) -> YaakResult<bool> {
+    #[cfg(not(feature = "updater"))]
+    return Ok(false);
+
     let update_mode = get_update_mode(&window).await?;
     let settings = window.db().get_settings();
     Ok(yaak_updater

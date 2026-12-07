@@ -61,10 +61,11 @@ export function SettingsDropdown() {
         },
         {
           label: "Create Run Button",
+          hidden: true,
           leftSlot: <Icon icon="rocket" />,
           onSelect: () => platform.openUrl("https://yaak.app/button/new"),
         },
-        { type: "separator", label: `Yaak v${appInfo.version}` },
+        { type: "separator", label: `Enzo v${appInfo.version}` },
         {
           label: "Check for Updates",
           leftSlot: <Icon icon="update" />,
@@ -74,7 +75,7 @@ export function SettingsDropdown() {
         {
           label: "Purchase License",
           color: "success",
-          hidden: check.data == null || check.data.status === "active",
+          hidden: !appInfo.featureLicense || check.data == null || check.data.status === "active",
           leftSlot: <Icon icon="circle_dollar_sign" />,
           rightSlot: <Icon icon="external_link" color="success" className="opacity-60" />,
           onSelect: () =>
@@ -88,12 +89,14 @@ export function SettingsDropdown() {
         },
         {
           label: "Feedback",
+          hidden: true,
           leftSlot: <Icon icon="chat" />,
           rightSlot: <Icon icon="external_link" color="secondary" />,
           onSelect: () => platform.openUrl("https://yaak.app/feedback"),
         },
         {
           label: "Changelog",
+          hidden: true,
           leftSlot: <Icon icon="cake" />,
           rightSlot: <Icon icon="external_link" color="secondary" />,
           onSelect: () => platform.openUrl(`https://yaak.app/changelog/${appInfo.version}`),

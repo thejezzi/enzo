@@ -67,7 +67,11 @@ impl YaakNotifier {
         Ok(())
     }
 
+    #[allow(unreachable_code, unused_variables)]
     pub async fn maybe_check<R: Runtime>(&mut self, window: &WebviewWindow<R>) -> Result<()> {
+        // Enzo fork: do not phone home to notify.yaak.app.
+        return Ok(());
+
         let app_handle = window.app_handle();
         if let Some(i) = self.last_check
             && i.elapsed().as_secs() < MAX_UPDATE_CHECK_SECONDS
