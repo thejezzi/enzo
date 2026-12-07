@@ -1,4 +1,4 @@
-//! Yaak Proxy's search: the query language of `yaak-query` over flows.
+//! Enzo Proxy's search: the query language of `yaak-query` over flows.
 //!
 //! A query is parsed by the crate, then prepared here: the shorthands the proxy keeps
 //! (`@status:4xx`, `@host:*.github.com` for a site, `@path:/v1/*` for a folder and what is under

@@ -8,7 +8,7 @@ import { useRpcMutation } from "../hooks/useRpcMutation";
 import { useRpcQuery } from "../hooks/useRpcQuery";
 import { helperDialogOpenAtom, helperRegisteredAtAtom } from "../lib/atoms";
 
-/** Yaak Proxy's row in `login-items.png`, as percentages of the image, for the highlight */
+/** Enzo Proxy's row in `login-items.png`, as percentages of the image, for the highlight */
 const YAAK_PROXY_ROW = { left: 1, top: 34, width: 98, height: 32 };
 
 /**
@@ -49,14 +49,14 @@ export function HelperDialog() {
       onClose={close}
       size="dynamic"
       title="Approve Helper"
-      description="Turn on Yaak Proxy in System Settings > General > Login Items."
+      description="Turn on Enzo Proxy in System Settings > General > Login Items."
       className="w-[34rem]"
     >
       <div className="grid gap-3 pb-4">
         <div className="relative">
           <img
             src={loginItems}
-            alt="System Settings, with Yaak Proxy's toggle in the list of apps allowed in the background"
+            alt="System Settings, with Enzo Proxy's toggle in the list of apps allowed in the background"
             className="block w-full rounded-md border border-border-subtle"
           />
           <div

@@ -279,7 +279,7 @@ mod imp {
                 let source = format!(
                     "do shell script {} with prompt {} with administrator privileges",
                     applescript_string(script),
-                    applescript_string("Yaak Proxy wants to change your system proxy settings."),
+                    applescript_string("Enzo Proxy wants to change your system proxy settings."),
                 );
                 let output = Command::new("/usr/bin/osascript")
                     .args(["-e", &source])

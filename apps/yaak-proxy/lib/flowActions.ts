@@ -145,7 +145,7 @@ export function useFlowActions(): (flow: Flow) => DropdownItem[] {
       const noRequest = flow.method === "";
       return [
         {
-          label: flow.savedRequestId == null ? "Save as Yaak Request" : "Save to Yaak Again",
+          label: flow.savedRequestId == null ? "Save as Enzo Request" : "Save to Enzo Again",
           icon: "bookmark",
           disabled: noRequest,
           onSelect: () => openSave(flow),

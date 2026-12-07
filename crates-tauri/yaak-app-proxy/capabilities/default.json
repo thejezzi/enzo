@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "Default capabilities for the Yaak Proxy app",
+  "description": "Default capabilities for the Enzo Proxy app",
   "windows": ["*"],
   "permissions": [
     "core:default",

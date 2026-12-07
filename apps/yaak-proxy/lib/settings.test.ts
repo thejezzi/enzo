@@ -10,7 +10,7 @@ import {
 } from "./settings";
 
 const APP = {
-  name: "Yaak Proxy",
+  name: "Enzo Proxy",
   version: "2026.11.0",
   dataDir: "/data",
   logDir: "/logs",
@@ -18,7 +18,7 @@ const APP = {
 };
 
 describe("readSettingsValues", () => {
-  test("Yaak's defaults when nothing is stored", () => {
+  test("Enzo's defaults when nothing is stored", () => {
     expect(readSettingsValues(null)).toEqual(DEFAULT_SETTINGS_VALUES);
     expect(readSettingsValues("not json")).toEqual(DEFAULT_SETTINGS_VALUES);
     expect(DEFAULT_SETTINGS_VALUES.interfaceFontSize).toBe(15);
@@ -50,7 +50,7 @@ describe("proxySettingsView", () => {
     expect(light.themes?.active.dark).toBe(false);
   });
 
-  test("a missing theme falls back to Yaak's", () => {
+  test("a missing theme falls back to Enzo's", () => {
     const view = proxySettingsView({ ...DEFAULT_SETTINGS_VALUES, themeDark: "gone" }, APP, "dark");
     expect(view.themes?.dark.id).toBe(DEFAULT_SETTINGS_VALUES.themeDark);
   });
@@ -65,10 +65,10 @@ describe("proxySettingsView", () => {
       "coloredMethods",
       "nativeTitlebar",
     ]);
-    expect(view.app.name).toBe("Yaak Proxy");
+    expect(view.app.name).toBe("Enzo Proxy");
   });
 
-  test("shows Updates in a build with the updater, without Yaak's notifications row", () => {
+  test("shows Updates in a build with the updater, without Enzo's notifications row", () => {
     const view = proxySettingsView(DEFAULT_SETTINGS_VALUES, APP, "light", { checking: true });
     expect(view.updates).toEqual({ checking: true, notificationsSetting: false });
   });

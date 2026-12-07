@@ -79,7 +79,7 @@ export interface CardAction {
 }
 
 /**
- * A line of text, the hosts, apps and entries in it shown as code, as Yaak shows literal values,
+ * A line of text, the hosts, apps and entries in it shown as code, as Enzo shows literal values,
  * and a lead in bold
  */
 export type Line = (string | { code: string } | { bold: string })[];
@@ -418,6 +418,6 @@ function rejectedCard(input: EncryptedCardInput): EncryptedCardModel {
       ...(stop == null ? [] : [{ ...stop, primary: true }]),
       ...(tryAgain == null ? [] : [tryAgain]),
     ],
-    foot: until ?? ["This host stays encrypted until Yaak Proxy is relaunched."],
+    foot: until ?? ["This host stays encrypted until Enzo Proxy is relaunched."],
   };
 }

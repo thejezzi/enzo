@@ -98,8 +98,8 @@ impl GrpcState {
 }
 
 /// What to do when there is no protoc to compile attached `.proto` files with.
-pub const NO_PROTOC: &str = "Yaak Proxy has no protoc to compile .proto files with. A packaged \
-    Yaak Proxy includes one; otherwise install protoc (on macOS, `brew install protobuf`) so it \
+pub const NO_PROTOC: &str = "Enzo Proxy has no protoc to compile .proto files with. A packaged \
+    Enzo Proxy includes one; otherwise install protoc (on macOS, `brew install protobuf`) so it \
     is on PATH, or let the server's reflection supply the schema.";
 
 /// A `protoc` in one of the directories of `path`, a `PATH` value, with the `include` directory

@@ -27,7 +27,7 @@ export type CaStatus = {
  */
 trusted: boolean, 
 /**
- * A certificate named "Yaak Proxy CA" is in a keychain: this one, or an older one.
+ * A certificate named "Enzo Proxy CA" is in a keychain: this one, or an older one.
  */
 installed: boolean, certPath: string, };
 
@@ -48,7 +48,7 @@ cancelled: boolean,
  */
 trusted: boolean, 
 /**
- * A certificate named "Yaak Proxy CA" is in a keychain: this one, or an older one.
+ * A certificate named "Enzo Proxy CA" is in a keychain: this one, or an older one.
  */
 installed: boolean, certPath: string, };
 

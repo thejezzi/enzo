@@ -49,11 +49,11 @@ const NO_HISTORY: string[] = [];
 /**
  * The header's search over every flow in the database, in the query language: bare words match
  * the URL, method, status and content type, and `@field:value` terms the rest, highlighted and
- * completed as Yaak's sidebar filter is, with the values the proxy has seen. The box composes a
- * filter and Enter applies it, as Yaak's URL bar sends; until then a return key at its right
+ * completed as Enzo's sidebar filter is, with the values the proxy has seen. The box composes a
+ * filter and Enter applies it, as Enzo's URL bar sends; until then a return key at its right
  * says so, and Escape puts the applied filter back. The magnifier lists the filters applied
  * before, which Up in the empty box steps through too. Its placeholder counts the flows. ⌘F
- * focuses it. Focused, it wraps a long query over as many lines as it needs, as Yaak's URL bar
+ * focuses it. Focused, it wraps a long query over as many lines as it needs, as Enzo's URL bar
  * does, over what is below; blurred, it is one line again.
  */
 export const SearchBar = memo(function SearchBar() {
@@ -513,7 +513,7 @@ const completionAcrossBox: Extension = [
 
 /**
  * Ctrl+Space lists what can be typed, fields and saved searches on an empty spot, as it does in
- * Yaak's editors, whose shared editor leaves the key to each app
+ * Enzo's editors, whose shared editor leaves the key to each app
  */
 function startCompletionOnCtrlSpace(e: KeyboardEvent, view: EditorView): boolean {
   if (!(e.ctrlKey && e.key === " " && !e.metaKey && !e.altKey && !e.shiftKey)) return false;

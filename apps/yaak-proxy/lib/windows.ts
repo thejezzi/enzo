@@ -1,6 +1,6 @@
 /**
  * The Settings window's label, which `cmd_open_settings` gives it: opened as a child of the
- * main window, as Yaak's, it takes the prefix the shared window code gives child windows
+ * main window, as Enzo's, it takes the prefix the shared window code gives child windows
  */
 export const SETTINGS_WINDOW_LABEL = "other__settings";
 

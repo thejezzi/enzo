@@ -40,7 +40,7 @@ export const SETTINGS_TAB_PROXY = "proxy";
 const settingsDialogAtom = atom<string | null>(null);
 
 /**
- * Yaak's settings, shared: its General, Theme, Interface and License tabs, plus the proxy's own
+ * Enzo's settings, shared: its General, Theme, Interface and License tabs, plus the proxy's own
  * Proxy tab. The header's gear and `⌘,` open it in a window of its own, or, where the app has
  * no second window to give, such as the browser harness, in this dialog.
  */
@@ -149,7 +149,7 @@ export function SettingsContent({
       onDeactivateLicense: () => undefined,
       onOpenUrl: (url) => void openLink(url, fail),
       onRevealPath: (path) => void revealPath(path, fail),
-      pricingUrl: (intent) => `https://yaak.app/pricing?intent=${encodeURIComponent(intent)}`,
+      pricingUrl: (intent) => `https://enzo.app/pricing?intent=${encodeURIComponent(intent)}`,
     };
   }, [change, showToast, store]);
   const props = { view, callbacks };
@@ -194,7 +194,7 @@ export function SettingsContent({
   );
 }
 
-/** `⌘,`, or `Ctrl+,` off macOS, opens settings, as in Yaak, on the tab they were left on */
+/** `⌘,`, or `Ctrl+,` off macOS, opens settings, as in Enzo, on the tab they were left on */
 function useSettingsHotkey() {
   const open = useOpenSettings();
   useEffect(() => {
@@ -226,7 +226,7 @@ function useAppInfo() {
   });
   return useMemo(
     () => ({
-      name: "Yaak Proxy",
+      name: "Enzo Proxy",
       version: data?.version ?? "",
       dataDir: data?.dataDir ?? "",
       logDir: data?.logDir ?? "",

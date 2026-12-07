@@ -148,7 +148,7 @@ export function SettingsUpdatesSection({
       {view.updates?.notificationsSetting !== false && (
         <SettingRowBoolean
           title="Check for notifications"
-          description="Periodically ping Yaak servers to check for relevant notifications."
+          description="Periodically ping Enzo servers to check for relevant notifications."
           checked={values.checkNotifications}
           onChange={(checkNotifications) => callbacks.onChange({ checkNotifications })}
         />

@@ -1,7 +1,7 @@
 {
-  "productName": "Yaak Proxy",
+  "productName": "Enzo Proxy",
   "version": "0.0.0",
-  "identifier": "app.yaak.proxy",
+  "identifier": "app.enzo.proxy",
   "build": {
     "beforeBuildCommand": "npm --prefix ../.. run proxy:tauri-before-build",
     "beforeDevCommand": "npm --prefix ../.. run proxy:tauri-before-dev",

@@ -13,7 +13,7 @@
       "hardenedRuntime": true,
       "entitlements": "macos/entitlements.plist",
       "files": {
-        "Library/LaunchDaemons/app.yaak.proxy.helper.plist": "macos/app.yaak.proxy.helper.plist"
+        "Library/LaunchDaemons/app.enzo.proxy.helper.plist": "macos/app.enzo.proxy.helper.plist"
       }
     }
   }

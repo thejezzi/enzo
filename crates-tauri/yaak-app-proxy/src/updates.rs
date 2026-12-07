@@ -1,4 +1,4 @@
-//! Yaak Proxy's update check. The prompt, download, install and relaunch are Yaak's, shared
+//! Enzo Proxy's update check. The prompt, download, install and relaunch are Yaak's, shared
 //! through `yaak-updater`; what differs is where the proxy asks and what it accepts.
 //!
 //! The channel and update behavior are the shared settings tabs' values, which the window
@@ -16,13 +16,13 @@ use tauri::{Manager, Runtime, State, WebviewWindow};
 use tokio::sync::Mutex;
 use yaak_updater::{UpdateGate, UpdateInstall, UpdateMode, UpdateTrigger};
 
-/// Where Yaak Proxy asks for updates. The `/proxy/` segment tells the update server which app
+/// Where Enzo Proxy asks for updates. The `/proxy/` segment tells the update server which app
 /// is asking; Yaak asks at `/check/...` and its answers are unaffected. A server that doesn't
 /// know the proxy yet answers 404, which is a failed check here, never Yaak's update.
 pub const UPDATE_ENDPOINT: &str =
-    "https://update.yaak.app/proxy/check/{{target}}/{{arch}}/{{current_version}}";
+    "https://update.enzo.app/proxy/check/{{target}}/{{arch}}/{{current_version}}";
 
-/// How every Yaak Proxy updater artifact's file name starts, as the release workflow uploads
+/// How every Enzo Proxy updater artifact's file name starts, as the release workflow uploads
 /// it. An update whose file is named otherwise, such as Yaak's own `Yaak_aarch64.app.tar.gz`,
 /// is refused: it is signed by the same key, so the signature alone would let it replace the
 /// proxy with Yaak.
@@ -44,7 +44,7 @@ pub fn cmd_updater_enabled() -> bool {
     cfg!(feature = "updater")
 }
 
-/// Asks the update server for a newer Yaak Proxy on `channel` and, when there is one, offers
+/// Asks the update server for a newer Enzo Proxy on `channel` and, when there is one, offers
 /// it in this window. True when an update was found. A background check returns false at once
 /// when the channel's interval since the last check hasn't passed.
 #[tauri::command]
@@ -118,10 +118,10 @@ async fn check<R: Runtime>(
     let file = artifact_file_name(update.download_url.path());
     if !is_proxy_artifact(file) {
         warn!(
-            "Refused update {} at {}: not a Yaak Proxy artifact",
+            "Refused update {} at {}: not a Enzo Proxy artifact",
             update.version, update.download_url
         );
-        return Err(format!("The update server offered {file}, which is not a Yaak Proxy update"));
+        return Err(format!("The update server offered {file}, which is not a Enzo Proxy update"));
     }
 
     token.offer(window, update, trigger, auto_download, UpdateInstall::Integrated);
@@ -135,7 +135,7 @@ async fn check<R: Runtime>(
     _trigger: UpdateTrigger,
     _auto_download: bool,
 ) -> Result<bool, String> {
-    Err("This build of Yaak Proxy has no updater".to_string())
+    Err("This build of Enzo Proxy has no updater".to_string())
 }
 
 /// Where checks go: [`UPDATE_ENDPOINT`], or, in a debug build only, `YAAK_PROXY_UPDATE_ENDPOINT`
@@ -199,7 +199,7 @@ mod tests {
     fn the_endpoint_is_the_proxys_own() {
         let url = tauri::Url::parse(UPDATE_ENDPOINT).unwrap();
         assert_eq!(url.scheme(), "https");
-        assert_eq!(url.host_str(), Some("update.yaak.app"));
+        assert_eq!(url.host_str(), Some("update.enzo.app"));
         assert!(url.path().starts_with("/proxy/check/"), "{}", url.path());
     }
 
@@ -223,7 +223,9 @@ mod tests {
     /// The release config carries the updater's key but not its endpoint, which is
     /// [`UPDATE_ENDPOINT`] alone, and builds the updater artifacts; it never turns on a license.
     #[test]
-    fn the_release_config_has_the_updater_and_no_license() {
+    fn the_release_config_has_neither_updater_nor_license() {
+        // Enzo fork: the release ships without the updater and without license checks, so
+        // nothing in this build can reach Yaak's update or license services.
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.release.conf.json")).unwrap();
         let features: Vec<&str> = config["build"]["features"]
@@ -232,22 +234,23 @@ mod tests {
             .iter()
             .filter_map(|f| f.as_str())
             .collect();
-        assert!(features.contains(&"updater"), "{features:?}");
+        assert!(!features.contains(&"updater"), "{features:?}");
         assert!(!features.contains(&"license"), "{features:?}");
-        assert!(config["plugins"]["updater"]["pubkey"].as_str().is_some_and(|k| !k.is_empty()));
-        assert!(config["plugins"]["updater"].get("endpoints").is_none());
-        assert_eq!(config["bundle"]["createUpdaterArtifacts"], serde_json::json!(true));
+        assert!(config["plugins"].get("updater").is_none());
+        assert_eq!(config["bundle"]["createUpdaterArtifacts"], serde_json::json!(false));
     }
 
-    /// The proxy verifies updates with the key Yaak's release signs them with.
+    /// Neither bundle may carry an updater config: Enzo never asks a Yaak update server.
     #[test]
-    fn the_updater_key_is_yaaks() {
-        let proxy: serde_json::Value =
-            serde_json::from_str(include_str!("../tauri.release.conf.json")).unwrap();
-        let client: serde_json::Value =
-            serde_json::from_str(include_str!("../../yaak-app-client/tauri.release.conf.json"))
-                .unwrap();
-        assert_eq!(proxy["plugins"]["updater"]["pubkey"], client["plugins"]["updater"]["pubkey"]);
+    fn no_bundle_points_at_a_yaak_update_server() {
+        for config in [
+            include_str!("../tauri.release.conf.json"),
+            include_str!("../../yaak-app-client/tauri.release.conf.json"),
+        ] {
+            let parsed: serde_json::Value = serde_json::from_str(config).unwrap();
+            assert!(parsed["plugins"].get("updater").is_none());
+            assert!(!config.contains("yaak.app"), "upstream endpoint left in a release config");
+        }
     }
 }
 
@@ -299,7 +302,7 @@ mod race_tests {
     }
 
     /// Where a test app keeps its downloads, removed after each test.
-    const TEST_IDENTIFIER: &str = "app.yaak.proxy.updates-test";
+    const TEST_IDENTIFIER: &str = "app.enzo.proxy.updates-test";
 
     /// The version the test server offers, 99.0.0 unless a test publishes a newer one.
     fn served_version() -> std::sync::MutexGuard<'static, String> {

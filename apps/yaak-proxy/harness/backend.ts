@@ -203,7 +203,7 @@ function caStatus() {
   return {
     trusted: https.trusted,
     installed: https.trusted,
-    certPath: "/Users/you/Library/Application Support/app.yaak.proxy/ca.pem",
+    certPath: "/Users/you/Library/Application Support/app.enzo.proxy/ca.pem",
   };
 }
 

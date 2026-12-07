@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <clipPath id="dev-clip">
+      <circle cx="512" cy="512" r="390"/>
+    </clipPath>
+    <mask id="dev-gecko-mask">
+      <rect width="1024" height="1024" fill="black"/>
+      <g transform="translate(512 512) scale(1.22) translate(-512 -512)">
+        <path fill="white" d="
+          M 725 224
+          C 655 248, 594 272, 536 302
+          C 502 292, 460 300, 430 326
+          C 410 344, 396 364, 384 382
+          C 344 394, 304 416, 280 444
+          C 260 468, 262 498, 282 518
+          C 302 538, 338 546, 382 544
+          C 440 541, 498 522, 544 486
+          C 556 477, 568 488, 558 504
+          C 528 550, 468 580, 398 582
+          C 366 583, 338 577, 320 568
+          C 306 562, 294 574, 304 590
+          C 322 618, 366 638, 424 644
+          C 464 648, 496 644, 522 636
+          C 572 654, 606 704, 622 778
+          L 636 852
+          L 865 852
+          L 865 200
+          Z"/>
+        <ellipse cx="328" cy="462" rx="13" ry="9" transform="rotate(-20 328 462)" fill="black"/>
+        <circle cx="476" cy="404" r="57" fill="black"/>
+        <circle cx="476" cy="404" r="40" fill="white"/>
+        <ellipse cx="472" cy="404" rx="17" ry="32" fill="black"/>
+        <circle cx="460" cy="390" r="11" fill="white"/>
+        <ellipse cx="648" cy="370" rx="40" ry="25" transform="rotate(-24 648 370)" fill="black"/>
+        <ellipse cx="728" cy="448" rx="28" ry="20" transform="rotate(-6 728 448)" fill="black"/>
+        <ellipse cx="688" cy="534" rx="29" ry="19" transform="rotate(18 688 534)" fill="black"/>
+      </g>
+    </mask>
+  </defs>
+  <!-- Dev variant: vibrant emerald-lime gecko head silhouette on transparent background (mirrors Yaak's pink dev mark) -->
+  <g clip-path="url(#dev-clip)">
+    <rect width="1024" height="1024" fill="#3ee898" mask="url(#dev-gecko-mask)"/>
+  </g>
+</svg>

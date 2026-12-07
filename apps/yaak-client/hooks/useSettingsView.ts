@@ -33,7 +33,7 @@ export function useSettingsView(): { view: SettingsView; callbacks: SettingsCall
 
   const view: SettingsView = {
     app: {
-      name: "Yaak",
+      name: "Enzo",
       version: appInfo.version,
       dataDir: appInfo.appDataDir,
       logDir: appInfo.appLogDir,

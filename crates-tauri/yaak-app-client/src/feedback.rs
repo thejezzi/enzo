@@ -15,7 +15,11 @@ struct FeedbackPayload {
 
 /// Send explicit user feedback for a feature. Fire-and-forget: errors are
 /// logged and swallowed so a failed send never surfaces to the user.
+#[allow(unreachable_code, unused_variables)]
 pub async fn send_feedback<R: Runtime>(app_handle: &AppHandle<R>, feature: String, text: String) {
+    // Enzo fork: do not send feedback payloads to api.yaak.app.
+    return;
+
     let app_version = app_handle.package_info().version.to_string();
     let payload = FeedbackPayload {
         feature,

@@ -35,7 +35,7 @@ export function SettingsProxy() {
         <SettingsSection title="Proxy">
           <SettingRowSelect
             title="Proxy"
-            description="Choose how Yaak should discover or use proxy settings."
+            description="Choose how Enzo should discover or use proxy settings."
             name="proxy"
             value={settings.proxy?.type ?? "automatic"}
             onChange={async (v) => {

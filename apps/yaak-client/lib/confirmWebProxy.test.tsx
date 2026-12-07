@@ -30,7 +30,7 @@ describe("proxy consent disclosure", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   test.each([
-    ["Yaak-hosted", "https://web.yaak.app"],
+    ["Enzo-hosted", "https://web.enzo.app"],
     ["self-hosted", "https://yaak.example.com"],
     ["local", "http://localhost:8080"],
     ["split deployment", "https://send.example.com/relay"],
@@ -42,7 +42,7 @@ describe("proxy consent disclosure", () => {
     const dialog = mocks.showDialog.mock.calls[0]?.[0];
     expect(dialog).toMatchObject({
       id: "web-proxy-consent",
-      title: "Requests in Yaak Web use a proxy",
+      title: "Requests in Enzo Web use a proxy",
       size: "sm",
       disableClose: true,
     });
@@ -53,7 +53,7 @@ describe("proxy consent disclosure", () => {
     expect(disclosure).toMatch(/request and response data/i);
     expect(disclosure).toContain("credentials");
     expect(disclosure).toContain("server shown below");
-    expect(disclosure).not.toContain("Yaak’s servers");
+    expect(disclosure).not.toContain("Enzo’s servers");
     expect(disclosure).toContain(
       'href="https://yaak.app/docs/getting-started/web-proxy?ref=app.yaak.web"',
     );

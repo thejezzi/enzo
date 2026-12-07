@@ -169,7 +169,7 @@ export function EncryptedCard({ flow }: { flow: Flow }) {
 
 /** What the info button beside the why line says */
 const ABOUT =
-  "HTTPS is encrypted between the app and the server. Yaak Proxy shows requests only for hosts and apps you decrypt, from their next connection on.";
+  "HTTPS is encrypted between the app and the server. Enzo Proxy shows requests only for hosts and apps you decrypt, from their next connection on.";
 
 /** A why or fact line, its hosts, apps and entries shown as code */
 function LineText({ line }: { line: Line }) {

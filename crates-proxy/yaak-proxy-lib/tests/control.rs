@@ -203,7 +203,7 @@ async fn one_owner_at_a_time() {
     let first = ControlServer::start(ctx.clone()).unwrap();
 
     let err = ControlServer::start(ctx.clone()).err().unwrap();
-    assert!(err.contains("already running in Yaak Proxy"), "{err}");
+    assert!(err.contains("already running in Enzo Proxy"), "{err}");
     assert_eq!(control::read(dir.path()).unwrap(), *first.info());
 }
 

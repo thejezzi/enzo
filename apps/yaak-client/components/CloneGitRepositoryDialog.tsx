@@ -121,7 +121,7 @@ export function CloneGitRepositoryDialog({ hide }: Props) {
         checked={hasSubdirectory}
         onChange={setHasSubdirectory}
         title="Workspace is in a subdirectory"
-        help="Enable if the Yaak workspace files are not at the root of the repository"
+        help="Enable if the Enzo workspace files are not at the root of the repository"
       />
 
       {hasSubdirectory && (

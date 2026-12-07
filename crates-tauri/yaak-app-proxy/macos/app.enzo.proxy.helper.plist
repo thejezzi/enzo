@@ -5,13 +5,13 @@
         <!-- Registered by the app with SMAppService.daemon(plistName:), approved once in
              System Settings > General > Login Items & Extensions. -->
         <key>Label</key>
-        <string>app.yaak.proxy.helper</string>
+        <string>app.enzo.proxy.helper</string>
         <key>BundleProgram</key>
         <string>Contents/MacOS/yaak-proxy-helper</string>
         <key>AssociatedBundleIdentifiers</key>
         <array>
-            <string>app.yaak.proxy</string>
-            <string>app.yaak.proxy.dev</string>
+            <string>app.enzo.proxy</string>
+            <string>app.enzo.proxy.dev</string>
         </array>
         <key>RunAtLoad</key>
         <true/>
@@ -22,6 +22,6 @@
             <false/>
         </dict>
         <key>StandardErrorPath</key>
-        <string>/Library/Logs/app.yaak.proxy.helper.log</string>
+        <string>/Library/Logs/app.enzo.proxy.helper.log</string>
     </dict>
 </plist>

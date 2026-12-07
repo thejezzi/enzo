@@ -17,13 +17,13 @@ const standardFontsDir = normalizePath(
 );
 
 // The app's own icons, served as the page icon rather than copied into the client:
-// the bundled app and the tab should not be able to disagree about what Yaak looks like.
+// the bundled app and the tab should not be able to disagree about what Enzo looks like.
 const iconsDir = normalizePath(
   path.join(import.meta.dirname, "../../crates-tauri/yaak-app-client/icons/release"),
 );
 
 /**
- * Which host the platform package installs. `web` builds Yaak to run in a plain
+ * Which host the platform package installs. `web` builds Enzo to run in a plain
  * browser tab, with its own IndexedDB store instead of the Rust engine; anything
  * else builds the desktop app exactly as before.
  */
@@ -37,7 +37,7 @@ function webHead() {
   return {
     name: "web-head",
     transformIndexHtml() {
-      const title = "Yaak in your browser";
+      const title = "Enzo in your browser";
       const description = "No download, no setup. Open a tab and send your first request.";
       return [
         { tag: "meta", attrs: { name: "description", content: description } },

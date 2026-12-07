@@ -22,8 +22,8 @@ pub fn yaak_api_client(kind: ApiClientKind, version: &str) -> Result<Client> {
     let platform = get_ua_platform();
     let arch = get_ua_arch();
     let product = match kind {
-        ApiClientKind::App => "Yaak",
-        ApiClientKind::Cli => "YaakCli",
+        ApiClientKind::App => "Enzo",
+        ApiClientKind::Cli => "EnzoCli",
     };
     let ua = format!("{product}/{version} ({platform}; {arch})");
 

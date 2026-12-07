@@ -17,7 +17,7 @@ export function TakeOverBanner() {
     minute: "2-digit",
   });
   const cli = other.owner === "cli";
-  const who = cli ? "Running from the CLI" : "Running in another Yaak Proxy";
+  const who = cli ? "Running from the CLI" : "Running in another Enzo Proxy";
 
   return (
     <div className="flex items-center gap-2.5 h-[2.2rem] mx-2 mb-1 pl-3 pr-1.5 rounded-md bg-surface-highlight/45 border border-border-subtle text-sm text-text-subtle min-w-0">

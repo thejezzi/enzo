@@ -335,7 +335,7 @@ function FlowResponseHalf({ flow, className }: { flow: Flow; className: string }
             size="sm"
             icon="bookmark"
             iconColor={saved ? "primary" : "secondary"}
-            title={saved ? "Saved to Yaak" : "Save to Yaak"}
+            title={saved ? "Saved to Enzo" : "Save to Enzo"}
             tooltip
             onClick={() => openSave(flow)}
           />

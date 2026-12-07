@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Vibrant sibling gradient to Yaak: emerald-mint -> cobalt blue -> magenta-violet -->
+    <linearGradient id="bg" x1="97" y1="97" x2="927" y2="927" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#48d490"/>
+      <stop offset="48%" stop-color="#4578d4"/>
+      <stop offset="100%" stop-color="#b022b8"/>
+    </linearGradient>
+
+    <clipPath id="emblem-clip">
+      <circle cx="512" cy="512" r="320"/>
+    </clipPath>
+
+    <mask id="gecko-mask">
+      <rect width="1024" height="1024" fill="black"/>
+
+      <!-- 1. White outer ring (r=320 outer, r=276 inner -> stroke 44, matching Yaak) -->
+      <circle cx="512" cy="512" r="320" fill="white"/>
+      <circle cx="512" cy="512" r="276" fill="black"/>
+
+      <!-- 2. Bold, handsome grinning gecko head + neck (facing left, seamlessly clipped to r=320 on right) -->
+      <path fill="white" d="
+        M 725 224
+        C 655 248, 594 272, 536 302
+        C 502 292, 460 300, 430 326
+        C 410 344, 396 364, 384 382
+        C 344 394, 304 416, 280 444
+        C 260 468, 262 498, 282 518
+        C 302 538, 338 546, 382 544
+        C 440 541, 498 522, 544 486
+        C 556 477, 568 488, 558 504
+        C 528 550, 468 580, 398 582
+        C 366 583, 338 577, 320 568
+        C 306 562, 294 574, 304 590
+        C 322 618, 366 638, 424 644
+        C 464 648, 496 644, 522 636
+        C 572 654, 606 704, 622 778
+        L 636 852
+        L 865 852
+        L 865 200
+        Z"/>
+
+      <!-- 3. Clean Yaak-style parallel top gap slicing cleanly all the way past r=320 -->
+      <path fill="none" stroke="black" stroke-width="40" stroke-linecap="butt"
+        d="M 732 198 C 660 224, 598 248, 542 276"/>
+
+      <!-- 4. Clean radial bottom gap separating ring end from neck (without grazing the neck curve) -->
+      <path fill="none" stroke="black" stroke-width="44" stroke-linecap="butt"
+        d="M 564 756 L 584 862"/>
+
+      <!-- 5. Cute bold nostril -->
+      <ellipse cx="328" cy="462" rx="13" ry="9" transform="rotate(-20 328 462)" fill="black"/>
+
+      <!-- 6. Expressive gecko eye: clean outer ring, crisp white iris, vertical gecko pupil + bright gleam -->
+      <circle cx="476" cy="404" r="57" fill="black"/>
+      <circle cx="476" cy="404" r="40" fill="white"/>
+      <ellipse cx="472" cy="404" rx="17" ry="32" fill="black"/>
+      <circle cx="460" cy="390" r="11" fill="white"/>
+
+      <!-- 7. Harmonious leopard-gecko spots flowing along the arc of the head/neck -->
+      <ellipse cx="648" cy="370" rx="40" ry="25" transform="rotate(-24 648 370)" fill="black"/>
+      <ellipse cx="728" cy="448" rx="28" ry="20" transform="rotate(-6 728 448)" fill="black"/>
+      <ellipse cx="688" cy="534" rx="29" ry="19" transform="rotate(18 688 534)" fill="black"/>
+    </mask>
+  </defs>
+
+  <!-- macOS squircle tile (exact 830x830 inset matching Yaak's Dock weight) -->
+  <rect x="97" y="97" width="830" height="830" rx="186" ry="186" fill="url(#bg)"/>
+
+  <!-- Pure white emblem with negative-space mask, clipped cleanly to r=320 circle -->
+  <g clip-path="url(#emblem-clip)">
+    <rect x="192" y="192" width="640" height="640" fill="#ffffff" mask="url(#gecko-mask)"/>
+  </g>
+</svg>

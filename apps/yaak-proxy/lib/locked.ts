@@ -16,12 +16,12 @@ function keyStoreName(os: string): string {
 }
 
 /**
- * The locked state's one line: how to let Yaak Proxy read its key when the key store is what
+ * The locked state's one line: how to let Enzo Proxy read its key when the key store is what
  * refused, or else the reason itself, without the "Traffic is locked" its title already says.
  */
 export function lockedLine(lock: ProxyLock, os: string): string {
   if (lock.keychain) {
-    return `Allow Yaak Proxy to use its key in ${keyStoreName(os)}, then retry.`;
+    return `Allow Enzo Proxy to use its key in ${keyStoreName(os)}, then retry.`;
   }
   const reason = lock.message.startsWith(LOCKED_PREFIX)
     ? lock.message.slice(LOCKED_PREFIX.length)
