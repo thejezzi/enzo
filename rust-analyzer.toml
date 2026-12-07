@@ -1,0 +1,5 @@
+# rust-analyzer can't know which Tauri runtime feature to use for
+# crates-tauri/yaak-app-client (the crate hard-requires exactly one of
+# `cef` or `wry`; dev and CI use wry, see tauri.conf.json).
+[cargo]
+features = ["wry"]

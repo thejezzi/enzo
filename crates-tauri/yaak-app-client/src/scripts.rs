@@ -18,17 +18,13 @@ use ts_rs::TS;
 
 /// The embedded default script (seed for the Scripts editor; produces both
 /// classic formatters and `on_render_response` annotations/sections).
-pub const DEFAULT_SCRIPT_LUA: &str = include_str!(
-    "../../../crates/pharago-scripting/scripts/default_script.lua"
-);
+pub const DEFAULT_SCRIPT_LUA: &str =
+    include_str!("../../../crates/pharago-scripting/scripts/default_script.lua");
 
 /// The default script source: `PHARAGO_SCRIPTS_DEFAULT` when non-empty
 /// (legacy: `PHARAGO_FORMATTERS_LUA`), else the embedded default.
 pub fn default_script_source() -> String {
-    match (
-        env::var("PHARAGO_SCRIPTS_DEFAULT").ok(),
-        env::var("PHARAGO_FORMATTERS_LUA").ok(),
-    ) {
+    match (env::var("PHARAGO_SCRIPTS_DEFAULT").ok(), env::var("PHARAGO_FORMATTERS_LUA").ok()) {
         (Some(script), _) if !script.trim().is_empty() => script,
         (None, Some(script)) if !script.trim().is_empty() => script,
         _ => DEFAULT_SCRIPT_LUA.to_string(),
@@ -94,14 +90,12 @@ pub fn run_script(hook: &str, context_json: &str, script_text: &str) -> ScriptRu
             duration_ms: 0,
         };
     }
-    reply_rx
-        .recv_timeout(std::time::Duration::from_secs(30))
-        .unwrap_or_else(|_| ScriptRunResult {
-            contributions_json: "{}".to_string(),
-            console: vec![],
-            error: Some("script run timed out".to_string()),
-            duration_ms: 0,
-        })
+    reply_rx.recv_timeout(std::time::Duration::from_secs(30)).unwrap_or_else(|_| ScriptRunResult {
+        contributions_json: "{}".to_string(),
+        console: vec![],
+        error: Some("script run timed out".to_string()),
+        duration_ms: 0,
+    })
 }
 
 /// Compile-only syntax check (runs on the calling thread; no script executes).
@@ -144,11 +138,7 @@ mod tests {
 
     #[test]
     fn default_script_source_prefers_new_env_then_legacy_then_embedded() {
-        assert_eq!(
-            default_script_source(),
-            DEFAULT_SCRIPT_LUA,
-            "embedded default without env"
-        );
+        assert_eq!(default_script_source(), DEFAULT_SCRIPT_LUA, "embedded default without env");
         // The embedded seed itself must compile and define the render hook.
         let result = run_script("on_render_response", "{}", &default_script_source());
         assert_eq!(result.error, None, "{}", result.error.clone().unwrap_or_default());

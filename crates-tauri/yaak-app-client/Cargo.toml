@@ -12,7 +12,10 @@ crate-type = ["staticlib", "cdylib", "lib"]
 
 [features]
 cargo-clippy = []
-default = []
+# wry is the default runtime: every in-repo build passes it explicitly anyway
+# (tauri.conf.json dev + release), and plain `cargo check`/rust-analyzer need a
+# runtime to compile at all. A CEF build must pass `--no-default-features`.
+default = ["wry"]
 cef = ["tauri/cef", "tauri-plugin-dialog/xdg-portal"]
 wry = ["tauri/wry", "tauri/x11", "tauri/dbus", "tauri-plugin-dialog/gtk3"]
 updater = []

@@ -77,6 +77,9 @@ mod uri_scheme;
 mod window_menu;
 mod ws_ext;
 
+// The crate targets exactly one Tauri runtime; `wry` is the default feature
+// (dev and CI pass it explicitly anyway), so only explicit
+// `--no-default-features --features cef` builds hit the error below.
 #[cfg(not(any(feature = "cef", feature = "wry")))]
 compile_error!("Enable one Tauri runtime feature: `cef` or `wry`.");
 

@@ -479,11 +479,8 @@ async fn cmd_format_json<R: Runtime>(ctx: ClientCtx<R>, req: CmdFormatJsonReq) -
     Ok(yaak_commands::data::cmd_format_json(ctx, req).await?)
 }
 
-async fn script_run<R: Runtime>(
-    _ctx: ClientCtx<R>,
-    req: ScriptRunReq,
-) -> Result<ScriptRunResult> {
-    // The engine runs on its own dedicated thread; keep it off the async runtime
+async fn script_run<R: Runtime>(_ctx: ClientCtx<R>, req: ScriptRunReq) -> Result<ScriptRunResult> {
+    // The engine runs on its own dedicated worker thread; keep it off the async runtime
     let ScriptRunReq { hook, context_json, script_text } = req;
     Ok(tokio::task::spawn_blocking(move || {
         crate::scripts::run_script(&hook, &context_json, &script_text)

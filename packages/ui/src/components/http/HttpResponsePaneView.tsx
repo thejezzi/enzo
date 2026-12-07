@@ -92,6 +92,9 @@ export interface HttpResponsePaneViewProps {
   /** The body tab as the app names it, where it has no menu of its own */
   bodyTab?: TabItem;
   textViewer?: ResponseTextViewerExtras;
+  /** Rendered under the response body viewer, inside the Body tab (like the
+   * client's Scripts contributions bar) */
+  bodyFooter?: ReactNode;
   /** Viewers only this app has for a response body, like the client's event stream viewer */
   renderBodyViewer?: EditorHost["renderBodyViewer"];
   /** More rows for the Headers tab's Info section */
@@ -138,6 +141,7 @@ export function HttpResponsePaneView({
   extraTabs,
   bodyTab,
   textViewer,
+  bodyFooter,
   renderBodyViewer,
   infoRows,
   renderCopyButton,
@@ -320,6 +324,7 @@ export function HttpResponsePaneView({
                     </ConfirmLargeResponse>
                   </Suspense>
                 </ErrorBoundary>
+                {bodyFooter}
               </TabContent>
               {!requestShownApart && (
                 <TabContent value={RESPONSE_TAB_REQUEST} ErrorBoundary={ErrorBoundary}>

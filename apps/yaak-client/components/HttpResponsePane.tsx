@@ -8,10 +8,12 @@ import {
   type ResponseTextViewerExtras,
   type TextFilterApi,
   Tooltip,
+  useBodyTextNullable,
   VStack,
 } from "@yaakapp-internal/ui";
+import classNames from "classnames";
 import type { CSSProperties } from "react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useCancelHttpResponse } from "../hooks/useCancelHttpResponse";
 import { useCopyHttpResponse } from "../hooks/useCopyHttpResponse";
 import { useRequestBodyLoader, useResponseBodyLoader } from "../hooks/useHttpBodyLoaders";
@@ -33,6 +35,12 @@ import { ServerEventsTimeline } from "./ServerEventsTimeline";
 import { RecentHttpResponsesDropdown } from "./RecentHttpResponsesDropdown";
 import { EventStreamViewer } from "./responseViewers/EventStreamViewer";
 import { RecentFiltersDropdown } from "./responseViewers/RecentFiltersDropdown";
+import {
+  ScriptContributions,
+  useScriptRuns,
+  useScriptsWorkspace,
+} from "./responseViewers/ScriptContributions";
+import { ScriptsPanel } from "./responseViewers/ScriptsPanel";
 
 interface Props {
   style?: CSSProperties;
@@ -55,6 +63,8 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
   const { activeResponse, setPinnedResponseId, responses } = usePinnedHttpResponse(activeRequestId);
   const [viewMode, setViewMode] = useResponseViewMode(activeResponse?.requestId);
   const [timelineViewMode, setTimelineViewMode] = useTimelineViewMode();
+  const { workspaceId, workspaceName } = useScriptsWorkspace();
+  const [scriptsOpen, setScriptsOpen] = useState(false);
 
   const responseEvents = useHttpResponseEvents(activeResponse);
   const serverEvents = useServerExecutionEvents(activeResponse?.id ?? null);
@@ -117,6 +127,15 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
     timelineViewMode,
   ]);
 
+  // JSON by MIME essence or by the body parsing; gates the Scripts annotation bar (the
+  // same heuristic that used to gate the old Lua view). Body text loads async, null until then.
+  const bodyText = useBodyTextNullable(body);
+  const { runs: scriptRuns, running: scriptsRunning } = useScriptRuns(
+    workspaceId,
+    responseView,
+    bodyText,
+  );
+
   const renderBodyViewer = useCallback(
     ({ mimeType, viewMode }: HostBodyViewerArgs) => {
       if (activeResponse == null) return null;
@@ -129,75 +148,103 @@ export function HttpResponsePane({ style, className, activeRequestId }: Props) {
   );
 
   return (
-    <HttpResponsePaneView
-      style={style}
-      className={className}
-      response={responseView}
-      body={body}
-      requestBody={requestBody}
-      emptyState={
-        <HotkeyList hotkeys={["request.send", "model.create", "sidebar.focus", "url_bar.focus"]} />
-      }
-      viewMode={viewMode === "raw" ? "raw" : "pretty"}
-      onViewModeChange={setViewMode}
-      activeTabKey={activeRequestId}
-      onSaveBody={saveResponse.mutate}
-      onCopyBody={copyResponse.mutate}
-      onCancel={cancel.mutate}
-      cookieCounts={cookieCounts}
-      extraTabs={extraTabs}
-      textViewer={textViewer}
-      renderBodyViewer={renderBodyViewer}
-      renderCopyButton={renderCopyButton}
-      statusLineCenter={
-        shouldShowRedirectDropWarning ? (
-          <Tooltip
-            tabIndex={0}
-            className="my-auto pl-3 shrink-0 max-w-full justify-self-end overflow-hidden"
-            content={
-              <VStack alignItems="start" space={1} className="text-xs">
-                <span className="font-medium text-warning">Redirect changed this request</span>
-                {redirectDropWarning.droppedBodyCount > 0 && (
-                  <span>
-                    Body dropped on {redirectDropWarning.droppedBodyCount}{" "}
-                    {redirectDropWarning.droppedBodyCount === 1 ? "redirect hop" : "redirect hops"}
-                  </span>
-                )}
-                {redirectDropWarning.droppedHeaders.length > 0 && (
-                  <span>
-                    Headers dropped:{" "}
-                    <span className="font-mono">
-                      {redirectDropWarning.droppedHeaders.join(", ")}
-                    </span>
-                  </span>
-                )}
-                <span className="text-text-subtle">See Timeline for details.</span>
-              </VStack>
-            }
-          >
-            <span className="inline-flex min-w-0">
-              <PillButton
-                color="warning"
-                className="font-sans text-sm shrink! max-w-full"
-                innerClassName="flex items-center"
-                leftSlot={<Icon icon="alert_triangle" size="xs" color="warning" />}
-              >
-                <span className="truncate">{getRedirectWarningLabel(redirectDropWarning)}</span>
-              </PillButton>
-            </span>
-          </Tooltip>
-        ) : null
-      }
-      statusLineRight={
-        activeResponse != null && (
-          <RecentHttpResponsesDropdown
-            responses={responses}
-            activeResponse={activeResponse}
-            onPinnedResponseId={setPinnedResponseId}
+    <div className={classNames("h-full w-full min-h-0 flex flex-col", className)} style={style}>
+      <HttpResponsePaneView
+        className="flex-1 min-h-0"
+        response={responseView}
+        body={body}
+        requestBody={requestBody}
+        emptyState={
+          <HotkeyList
+            hotkeys={["request.send", "model.create", "sidebar.focus", "url_bar.focus"]}
           />
-        )
-      }
-    />
+        }
+        viewMode={viewMode === "raw" ? "raw" : "pretty"}
+        onViewModeChange={setViewMode}
+        activeTabKey={activeRequestId}
+        onSaveBody={saveResponse.mutate}
+        onCopyBody={copyResponse.mutate}
+        onCancel={cancel.mutate}
+        cookieCounts={cookieCounts}
+        extraTabs={extraTabs}
+        textViewer={textViewer}
+        renderBodyViewer={renderBodyViewer}
+        renderCopyButton={renderCopyButton}
+        statusLineCenter={
+          shouldShowRedirectDropWarning ? (
+            <Tooltip
+              tabIndex={0}
+              className="my-auto pl-3 shrink-0 max-w-full justify-self-end overflow-hidden"
+              content={
+                <VStack alignItems="start" space={1} className="text-xs">
+                  <span className="font-medium text-warning">Redirect changed this request</span>
+                  {redirectDropWarning.droppedBodyCount > 0 && (
+                    <span>
+                      Body dropped on {redirectDropWarning.droppedBodyCount}{" "}
+                      {redirectDropWarning.droppedBodyCount === 1
+                        ? "redirect hop"
+                        : "redirect hops"}
+                    </span>
+                  )}
+                  {redirectDropWarning.droppedHeaders.length > 0 && (
+                    <span>
+                      Headers dropped:{" "}
+                      <span className="font-mono">
+                        {redirectDropWarning.droppedHeaders.join(", ")}
+                      </span>
+                    </span>
+                  )}
+                  <span className="text-text-subtle">See Timeline for details.</span>
+                </VStack>
+              }
+            >
+              <span className="inline-flex min-w-0">
+                <PillButton
+                  color="warning"
+                  className="font-sans text-sm shrink! max-w-full"
+                  innerClassName="flex items-center"
+                  leftSlot={<Icon icon="alert_triangle" size="xs" color="warning" />}
+                >
+                  <span className="truncate">{getRedirectWarningLabel(redirectDropWarning)}</span>
+                </PillButton>
+              </span>
+            </Tooltip>
+          ) : null
+        }
+        statusLineRight={
+          activeResponse != null && (
+            <span className="inline-flex items-center">
+              <PillButton
+                className="font-sans text-sm shrink-0"
+                color={scriptsOpen ? "primary" : "secondary"}
+                onClick={() => setScriptsOpen((open) => !open)}
+              >
+                Scripts
+              </PillButton>
+              <RecentHttpResponsesDropdown
+                responses={responses}
+                activeResponse={activeResponse}
+                onPinnedResponseId={setPinnedResponseId}
+              />
+            </span>
+          )
+        }
+        bodyFooter={
+          responseView != null && (
+            <ScriptContributions runs={scriptRuns} response={responseView} bodyText={bodyText} />
+          )
+        }
+      />
+      {scriptsOpen && activeResponse != null && workspaceId != null && (
+        <ScriptsPanel
+          className="max-h-[45%] shrink-0"
+          workspaceId={workspaceId}
+          workspaceName={workspaceName}
+          runs={scriptRuns}
+          running={scriptsRunning}
+        />
+      )}
+    </div>
   );
 }
 
