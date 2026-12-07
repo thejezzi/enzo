@@ -435,7 +435,7 @@ export function parseRunnerBase(runnerUrl: string): URL {
     throw new Error(`Runner-URL ist ungültig: "${base}"`);
   }
   if (parsedRunner.protocol !== "http:" && parsedRunner.protocol !== "https:") {
-    throw new Error("Runner-URL muss mit http:// oder https:// beginnen");
+    throw new Error("Runner URL must start with http:// or https://");
   }
   return parsedRunner;
 }
