@@ -2,7 +2,7 @@
 //!
 //! Engine decision: rusqlite (bundled, same major as yaak-database) with
 //! embedded migration strings applied via `PRAGMA user_version`. The yaak
-//! server crates (yaak-web, pharago-server) deliberately open no database,
+//! server crates (yaak-web, enzo-server) deliberately open no database,
 //! and yaak-database is app-tier (wasm-aware, sea-query, include_dir); an
 //! embedded-strings rusqlite store is the smallest consistent choice here.
 

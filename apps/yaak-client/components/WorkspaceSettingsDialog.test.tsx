@@ -266,7 +266,7 @@ test("without a runner token, browser sign-in stores token and user", async () =
 
   await act(async () => button?.click());
 
-  expect(mocks.rpc).toHaveBeenCalledWith("cmd_pharago_login", { runnerUrl: "http://runner:1" });
+  expect(mocks.rpc).toHaveBeenCalledWith("cmd_enzo_login", { runnerUrl: "http://runner:1" });
   expect(mocks.setServerExecutionSettings).toHaveBeenCalledWith("wk_test", {
     runOnServer: false,
     runnerUrl: "http://runner:1",

@@ -1,9 +1,9 @@
 [package]
-name = "pharago-auth"
+name = "enzo-auth"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "pharago auth foundation: OIDC (Authorization Code + PKCE), ID-token validation, sessions, roles, and the users/sessions/workspaces/memberships schema"
+description = "enzo auth foundation: OIDC (Authorization Code + PKCE), ID-token validation, sessions, roles, and the users/sessions/workspaces/memberships schema"
 
 [dependencies]
 base64 = "0.22.1"
@@ -27,5 +27,5 @@ url = "2"
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]
-pharago-test-oidc = { path = "../pharago-test-oidc" }
+enzo-test-oidc = { path = "../enzo-test-oidc" }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

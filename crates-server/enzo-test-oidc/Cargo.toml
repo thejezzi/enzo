@@ -1,15 +1,15 @@
 [package]
-name = "pharago-test-oidc"
+name = "enzo-test-oidc"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "Minimal local OIDC provider (Authorization Code + PKCE, RS256) for pharago end-to-end auth tests; NOT for production use"
+description = "Minimal local OIDC provider (Authorization Code + PKCE, RS256) for enzo end-to-end auth tests; NOT for production use"
 
 [lib]
 path = "src/lib.rs"
 
 [[bin]]
-name = "pharago-test-oidc"
+name = "enzo-test-oidc"
 path = "src/main.rs"
 
 [dependencies]

@@ -34,11 +34,11 @@ members = [
   "crates-proxy/yaak-proxy-lib",
   # Server crates (the browser tier's hosted send executor)
   "crates-server/yaak-web",
-  "crates-server/pharago-server",
+  "crates-server/enzo-server",
   "crates-server/yaak-playground",
-  # pharago auth foundation (OIDC + sessions + schema, plus local test provider)
-  "crates-server/pharago-auth",
-  "crates-server/pharago-test-oidc",
+  # enzo auth foundation (OIDC + sessions + schema, plus local test provider)
+  "crates-server/enzo-auth",
+  "crates-server/enzo-test-oidc",
   # CLI crates
   "crates-cli/yaak-cli",
   # Tauri-specific crates

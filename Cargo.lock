@@ -2195,6 +2195,75 @@ dependencies = [
 ]
 
 [[package]]
+name = "enzo-auth"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "enzo-test-oidc",
+ "hex",
+ "log 0.4.35",
+ "num-bigint-dig",
+ "rand 0.8.8",
+ "reqwest",
+ "rsa",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
+name = "enzo-server"
+version = "0.1.0"
+dependencies = [
+ "axum 0.7.9",
+ "bytes",
+ "env_logger",
+ "enzo-auth",
+ "enzo-test-oidc",
+ "execution-core",
+ "futures-util",
+ "http",
+ "log 0.4.35",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-stream",
+ "tokio-tungstenite 0.30.0",
+ "tonic",
+ "tonic-reflection",
+ "tower-service",
+ "url",
+ "uuid",
+ "yaak-grpc",
+ "yaak-http",
+]
+
+[[package]]
+name = "enzo-test-oidc"
+version = "0.1.0"
+dependencies = [
+ "axum 0.7.9",
+ "base64 0.22.1",
+ "chrono",
+ "env_logger",
+ "log 0.4.35",
+ "rand 0.8.8",
+ "reqwest",
+ "rsa",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+]
+
+[[package]]
 name = "equivalent"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5797,75 +5866,6 @@ dependencies = [
  "hashbrown 0.15.3",
  "indexmap 2.14.2",
  "serde",
-]
-
-[[package]]
-name = "pharago-auth"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "chrono",
- "hex",
- "log 0.4.35",
- "num-bigint-dig",
- "pharago-test-oidc",
- "rand 0.8.8",
- "reqwest",
- "rsa",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror 2.0.21",
- "tokio",
- "url",
- "uuid",
-]
-
-[[package]]
-name = "pharago-server"
-version = "0.1.0"
-dependencies = [
- "axum 0.7.9",
- "bytes",
- "env_logger",
- "execution-core",
- "futures-util",
- "http",
- "log 0.4.35",
- "pharago-auth",
- "pharago-test-oidc",
- "reqwest",
- "serde",
- "serde_json",
- "tokio",
- "tokio-stream",
- "tokio-tungstenite 0.30.0",
- "tonic",
- "tonic-reflection",
- "tower-service",
- "url",
- "uuid",
- "yaak-grpc",
- "yaak-http",
-]
-
-[[package]]
-name = "pharago-test-oidc"
-version = "0.1.0"
-dependencies = [
- "axum 0.7.9",
- "base64 0.22.1",
- "chrono",
- "env_logger",
- "log 0.4.35",
- "rand 0.8.8",
- "reqwest",
- "rsa",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "tokio",
 ]
 
 [[package]]

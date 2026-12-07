@@ -61,7 +61,7 @@ export interface HttpResponsePaneViewProps {
   onCopyBody?: () => void;
   /** Stop a request that's still being sent */
   onCancel?: () => void;
-  /** Show the Lua view-mode option for JSON bodies (pharago's Lua formatters) */
+  /** Show the Lua view-mode option for JSON bodies (enzo's Lua formatters) */
   luaViewMode?: boolean;
   onCopyAsCurl?: () => void;
   /** Overrides the cookie counts the tab shows, when the app counts them its own way */

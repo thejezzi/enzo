@@ -3,8 +3,8 @@
 //!
 //! The engine's Lua state is neither `Send` nor `Sync`, so it lives on a
 //! dedicated thread fed by an mpsc channel (same pattern as the viewer-demo
-//! reference). The script comes from `PHARAGO_FORMATTERS_LUA` when set,
-//! otherwise the embedded pharago default.
+//! reference). The script comes from `ENZO_FORMATTERS_LUA` when set,
+//! otherwise the embedded enzo default.
 
 use std::env;
 use std::sync::OnceLock;
@@ -13,15 +13,15 @@ use std::sync::mpsc::{Sender, channel};
 use lua_formatters::Engine;
 use serde_json::Value as Json;
 
-/// The embedded default formatter script (from the pharago fundament's
+/// The embedded default formatter script (from the enzo fundament's
 /// apps/viewer-demo): epoch ints → ISO, `_at$` strings → pretty, `_ms`,
 /// `*_bytes`.
 pub const DEFAULT_FORMATTERS_LUA: &str = include_str!("formatters.lua");
 
-/// The formatter script source: `PHARAGO_FORMATTERS_LUA` when non-empty,
+/// The formatter script source: `ENZO_FORMATTERS_LUA` when non-empty,
 /// else the embedded default.
 fn formatter_source() -> String {
-    formatter_source_env(env::var("PHARAGO_FORMATTERS_LUA").ok())
+    formatter_source_env(env::var("ENZO_FORMATTERS_LUA").ok())
 }
 
 fn formatter_source_env(env_value: Option<String>) -> String {

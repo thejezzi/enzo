@@ -3,7 +3,7 @@ import { useEditorHost } from "@yaakapp-internal/ui";
 import type { HttpResponse } from "@yaakapp-internal/models";
 import { tryFormatJsonLua } from "../../lib/formatters";
 
-/** Renders a JSON response body through the pharago Lua formatter engine
+/** Renders a JSON response body through the enzo Lua formatter engine
  * (backend RPC `cmd_lua_format_json`; shown when the response pane's "Lua"
  * view mode is active) */
 export function LuaBodyViewer({

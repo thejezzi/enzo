@@ -3,20 +3,20 @@
 //! workspace-membership management.
 //!
 //! Configuration (env):
-//! - `PHARAGO_AUTH` = `0` disables everything: every route is open and no
+//! - `ENZO_AUTH` = `0` disables everything: every route is open and no
 //!   `/auth`, `/users`, `/workspaces` routes are mounted (shortcut: this is
 //!   the backward-compat / no-IdP E2E mode, not for exposed deployments).
-//! - `PHARAGO_AUTH_DB`: SQLite path for the auth store (default
-//!   `pharago-auth.db` in the working directory).
-//! - `PHARAGO_OIDC_ISSUER` / `PHARAGO_OIDC_CLIENT_ID`: the OIDC provider;
+//! - `ENZO_AUTH_DB`: SQLite path for the auth store (default
+//!   `enzo-auth.db` in the working directory).
+//! - `ENZO_OIDC_ISSUER` / `ENZO_OIDC_CLIENT_ID`: the OIDC provider;
 //!   without an issuer the session layer still works but login answers 503.
-//! - `PHARAGO_ADMIN_SUB`: comma-separated OIDC `sub` values. A login whose
+//! - `ENZO_ADMIN_SUB`: comma-separated OIDC `sub` values. A login whose
 //!   `sub` matches is promoted to system admin (first-admin bootstrap).
-//! - `PHARAGO_ADMIN_EMAIL`: comma-separated e-mail addresses (case-
+//! - `ENZO_ADMIN_EMAIL`: comma-separated e-mail addresses (case-
 //!   insensitive), promoted likewise.
 //!
 //! Cookie contract: sessions authenticate via `Authorization: Bearer <token>`
-//! first; the callback additionally sets a `pharago_token` cookie (HttpOnly,
+//! first; the callback additionally sets a `enzo_token` cookie (HttpOnly,
 //! Path=/, SameSite=Lax) so browser WebSocket clients that cannot set headers
 //! still authenticate. As a last fallback, `?token=<token>` on any route is
 //! accepted (desktop-client WebSocket; see `session_token`).
@@ -27,7 +27,7 @@ use axum::http::{StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router};
-use pharago_auth::{
+use enzo_auth::{
     AuthDb, OidcClient, OidcClientConfig, Role, User, Workspace, create_session, delete_session,
     find_valid_session, generate_verifier, purge_expired,
 };
@@ -38,7 +38,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// Cookie fallback for clients that cannot set headers (browser WebSocket).
-pub const SESSION_COOKIE: &str = "pharago_token";
+pub const SESSION_COOKIE: &str = "enzo_token";
 /// Login attempts (state/nonce/verifier) live for 10 minutes.
 const LOGIN_TTL_SECS: i64 = 600;
 /// How often the periodic expired-session purge runs.
@@ -46,7 +46,7 @@ const PURGE_INTERVAL_SECS: u64 = 600;
 /// Opaque session tokens are valid for 24h.
 pub const SESSION_TTL_SECS: i64 = 60 * 60 * 24;
 /// Default DB path, next to where the runner runs.
-pub const DEFAULT_DB_PATH: &str = "pharago-auth.db";
+pub const DEFAULT_DB_PATH: &str = "enzo-auth.db";
 
 fn now_secs() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs() as i64
@@ -91,19 +91,19 @@ impl AuthConfig {
 
     /// Env-driven configuration for the real runner process.
     pub fn from_env() -> Self {
-        let enabled = std::env::var("PHARAGO_AUTH").map(|v| v != "0").unwrap_or(true);
-        let db_path = std::env::var("PHARAGO_AUTH_DB").unwrap_or_else(|_| DEFAULT_DB_PATH.into());
+        let enabled = std::env::var("ENZO_AUTH").map(|v| v != "0").unwrap_or(true);
+        let db_path = std::env::var("ENZO_AUTH_DB").unwrap_or_else(|_| DEFAULT_DB_PATH.into());
         Self {
             enabled,
             db: AuthDbSource::Path(db_path),
-            issuer: std::env::var("PHARAGO_OIDC_ISSUER").ok().filter(|s| !s.is_empty()),
-            client_id: std::env::var("PHARAGO_OIDC_CLIENT_ID")
+            issuer: std::env::var("ENZO_OIDC_ISSUER").ok().filter(|s| !s.is_empty()),
+            client_id: std::env::var("ENZO_OIDC_CLIENT_ID")
                 .ok()
                 .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| "pharago".to_string()),
+                .unwrap_or_else(|| "enzo".to_string()),
             scopes: vec!["openid".into(), "email".into(), "profile".into()],
-            admin_subs: Self::env_list("PHARAGO_ADMIN_SUB"),
-            admin_emails: Self::env_list("PHARAGO_ADMIN_EMAIL"),
+            admin_subs: Self::env_list("ENZO_ADMIN_SUB"),
+            admin_emails: Self::env_list("ENZO_ADMIN_EMAIL"),
         }
     }
 
@@ -113,7 +113,7 @@ impl AuthConfig {
             enabled: false,
             db: AuthDbSource::InMemory,
             issuer: None,
-            client_id: "pharago".to_string(),
+            client_id: "enzo".to_string(),
             scopes: vec!["openid".into()],
             admin_subs: vec![],
             admin_emails: vec![],
@@ -174,7 +174,7 @@ impl AuthState {
             },
             None => {
                 log::warn!(
-                    "PHARAGO_OIDC_ISSUER not set; /auth/login is disabled (sessions still enforced)"
+                    "ENZO_OIDC_ISSUER not set; /auth/login is disabled (sessions still enforced)"
                 );
                 None
             }
@@ -223,7 +223,7 @@ impl AuthState {
 // ---------------------------------------------------------------------------
 
 /// Extract the session token: `Authorization: Bearer <token>` first, then the
-/// `pharago_token` cookie (browser WebSocket fallback), then the `?token=`
+/// `enzo_token` cookie (browser WebSocket fallback), then the `?token=`
 /// query parameter (desktop-client WebSocket fallback, which can set neither
 /// headers nor cross-origin cookies).
 /// shortcut: query tokens can end up in access logs — tolerated for local
@@ -327,7 +327,7 @@ pub async fn login(Extension(auth): Extension<AuthState>, Query(q): Query<LoginQ
     let Some(oidc) = &auth.0.oidc else {
         return err(
             StatusCode::SERVICE_UNAVAILABLE,
-            "auth provider not configured (set PHARAGO_OIDC_ISSUER)",
+            "auth provider not configured (set ENZO_OIDC_ISSUER)",
         );
     };
     let state = uuid::Uuid::new_v4().to_string();
@@ -360,7 +360,7 @@ pub async fn callback(
     let Some(oidc) = &auth.0.oidc else {
         return err(
             StatusCode::SERVICE_UNAVAILABLE,
-            "auth provider not configured (set PHARAGO_OIDC_ISSUER)",
+            "auth provider not configured (set ENZO_OIDC_ISSUER)",
         );
     };
     let pending = auth.0.pending.lock().unwrap().remove(&q.state);

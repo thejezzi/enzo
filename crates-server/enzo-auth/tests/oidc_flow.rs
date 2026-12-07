@@ -1,13 +1,13 @@
 //! End-to-end OIDC flow tests against the in-process test provider
-//! (pharago-test-oidc). No network beyond localhost.
+//! (enzo-test-oidc). No network beyond localhost.
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use pharago_auth::{
+use enzo_auth::{
     AuthError, OidcClient, OidcClientConfig, TokenExpectations, challenge_s256, fetch_discovery,
     generate_verifier, validate_id_token,
 };
-use pharago_test_oidc::spawn_test_provider;
+use enzo_test_oidc::spawn_test_provider;
 use reqwest::redirect::Policy;
 use url::Url;
 
@@ -79,7 +79,7 @@ async fn happy_path_discovery_authorize_exchange_validate() {
     assert_eq!(id_token.split('.').count(), 3);
 
     let claims = client.validate_id_token(&id_token, nonce).await.unwrap();
-    assert_eq!(claims.sub, pharago_test_oidc::TEST_SUB);
+    assert_eq!(claims.sub, enzo_test_oidc::TEST_SUB);
     assert_eq!(claims.iss, provider.issuer);
     assert!(claims.aud.contains("test-client"));
 }
@@ -153,7 +153,7 @@ async fn expired_token_is_rejected() {
     let (code, _) = follow_authorize(&http, &authorize_url).await;
 
     // Mint an already-expired ID token via the provider's TEST-ONLY
-    // pharago_test_exp form field (manual token request on purpose).
+    // enzo_test_exp form field (manual token request on purpose).
     let expired = (chrono::Utc::now().timestamp() - 3600).to_string();
     let resp = http
         .post(format!("{}/token", provider.issuer))
@@ -163,7 +163,7 @@ async fn expired_token_is_rejected() {
             ("redirect_uri", REDIRECT_URI),
             ("client_id", "test-client"),
             ("code_verifier", verifier.as_str()),
-            ("pharago_test_exp", expired.as_str()),
+            ("enzo_test_exp", expired.as_str()),
         ])
         .send()
         .await

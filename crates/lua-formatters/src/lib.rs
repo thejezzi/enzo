@@ -1,6 +1,6 @@
-//! Sandboxed Lua formatter engine for pharago.
+//! Sandboxed Lua formatter engine for enzo.
 //!
-//! Users register UI formatters from a Lua script via the global `pharago`
+//! Users register UI formatters from a Lua script via the global `enzo`
 //! table. The Lua state is created with only safe standard libraries; `os`,
 //! `io`, `package`, `debug` and `load`/`loadfile` are unusable, and every
 //! [`Engine::format`] call is bounded by an instruction budget enforced
@@ -24,7 +24,7 @@ const HOOK_INTERVAL: u32 = 1000;
 const INSTRUCTION_LIMIT: u64 = 5_000_000;
 const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
 
-const REGISTRY_KEY: &str = "pharago_formatters";
+const REGISTRY_KEY: &str = "enzo_formatters";
 
 #[derive(Debug, Error)]
 pub enum Error {
@@ -53,7 +53,7 @@ impl Engine {
     /// Executes the user script in a sandboxed Lua 5.4 state.
     ///
     /// The script registers formatters by calling
-    /// `pharago.register_formatter{ name = '...', field_pattern = '...',
+    /// `enzo.register_formatter{ name = '...', field_pattern = '...',
     /// detect = function(value, field) ... end, render = function(value) ... end }`.
     /// Only `name` is required.
     pub fn from_source(lua_source: &str) -> Result<Engine> {
@@ -98,8 +98,8 @@ impl Engine {
         let registry = lua.create_table()?;
         lua.set_named_registry_value(REGISTRY_KEY, registry)?;
 
-        let pharago = lua.create_table()?;
-        pharago.set("register_formatter", lua.create_function(register_formatter)?)?;
+        let enzo = lua.create_table()?;
+        enzo.set("register_formatter", lua.create_function(register_formatter)?)?;
 
         let util = lua.create_table()?;
         util.set(
@@ -110,8 +110,8 @@ impl Engine {
             "is_epoch",
             lua.create_function(|_, v: Value| Ok(is_epoch(&lua_value_to_json(v))))?,
         )?;
-        pharago.set("util", util)?;
-        lua.globals().set("pharago", pharago)?;
+        enzo.set("util", util)?;
+        lua.globals().set("enzo", enzo)?;
 
         // The hook is active while the script runs, so runaway registration
         // scripts are bounded too.
@@ -220,7 +220,7 @@ impl Engine {
 
 fn register_formatter(lua: &Lua, spec: Table) -> mlua::Result<()> {
     let name: String = spec.get("name").map_err(|_| {
-        mlua::Error::runtime("pharago.register_formatter: missing required field 'name'")
+        mlua::Error::runtime("enzo.register_formatter: missing required field 'name'")
     })?;
     let list: Table = lua.named_registry_value(REGISTRY_KEY)?;
     let entry = lua.create_table()?;
@@ -329,10 +329,10 @@ mod tests {
     use serde_json::json;
 
     const EPOCH_FORMATTER: &str = r#"
-        pharago.register_formatter{
+        enzo.register_formatter{
           name = 'epoch',
           render = function(value)
-            if pharago.util.is_epoch(value) then return pharago.util.epoch_to_iso(value) end
+            if enzo.util.is_epoch(value) then return enzo.util.epoch_to_iso(value) end
             return nil
           end
         }
@@ -380,7 +380,7 @@ mod tests {
     fn field_pattern_limits_formatter_and_renders_readable_iso() {
         let engine = Engine::from_source(
             r#"
-            pharago.register_formatter{
+            enzo.register_formatter{
               name = 'iso_at',
               field_pattern = '_at$',
               render = function(value)
@@ -404,9 +404,9 @@ mod tests {
     fn registration_order_decides() {
         let engine = Engine::from_source(
             r#"
-            pharago.register_formatter{ name = 'first', field_pattern = 'x',
+            enzo.register_formatter{ name = 'first', field_pattern = 'x',
               render = function(v) return 'first:' .. tostring(v) end }
-            pharago.register_formatter{ name = 'second', field_pattern = 'x',
+            enzo.register_formatter{ name = 'second', field_pattern = 'x',
               render = function(v) return 'second:' .. tostring(v) end }
         "#,
         )
@@ -424,7 +424,7 @@ mod tests {
     #[test]
     fn missing_name_is_rejected() {
         assert!(
-            Engine::from_source("pharago.register_formatter{ render = function() end }").is_err()
+            Engine::from_source("enzo.register_formatter{ render = function() end }").is_err()
         );
     }
 
@@ -444,7 +444,7 @@ mod tests {
     #[test]
     fn infinite_render_loop_hits_instruction_limit_as_warning() {
         let engine = Engine::from_source(
-            "pharago.register_formatter{ name = 'loop', render = function(v) while true do end end }",
+            "enzo.register_formatter{ name = 'loop', render = function(v) while true do end end }",
         )
         .unwrap();
         let start = std::time::Instant::now();
@@ -459,7 +459,7 @@ mod tests {
     #[test]
     fn fresh_instruction_budget_after_abort() {
         let engine = Engine::from_source(
-            "pharago.register_formatter{ name = 'flip', render = function(v) \
+            "enzo.register_formatter{ name = 'flip', render = function(v) \
              if v == 'loop' then while true do end end return 'ok:' .. tostring(v) end }",
         )
         .unwrap();
@@ -476,9 +476,9 @@ mod tests {
     fn second_formatter_applied_after_first_render_error() {
         let engine = Engine::from_source(
             r#"
-            pharago.register_formatter{ name = 'broken', field_pattern = 'x',
+            enzo.register_formatter{ name = 'broken', field_pattern = 'x',
               render = function(v) error('boom') end }
-            pharago.register_formatter{ name = 'fallback', field_pattern = 'x',
+            enzo.register_formatter{ name = 'fallback', field_pattern = 'x',
               render = function(v) return 'fallback:' .. tostring(v) end }
         "#,
         )
@@ -493,7 +493,7 @@ mod tests {
     fn invalid_field_pattern_is_warned_and_skipped() {
         let engine = Engine::from_source(
             r#"
-            pharago.register_formatter{ name = 'bad_pattern', field_pattern = '[',
+            enzo.register_formatter{ name = 'bad_pattern', field_pattern = '[',
               render = function(v) return 'never' end }
         "#,
         )
@@ -508,7 +508,7 @@ mod tests {
     fn detect_can_reject_values() {
         let engine = Engine::from_source(
             r#"
-            pharago.register_formatter{
+            enzo.register_formatter{
               name = 'guarded',
               detect = function(value, field) return type(value) == 'number' end,
               render = function(v) return 'num:' .. tostring(v) end

@@ -3,19 +3,19 @@
 -- disjunkte Feld-Suffixe ('_at$' oder 'date$' oder 'time$' usw.) in detect
 -- via field:find geprüft – je Konzept genau ein Formatter, Reihenfolge zählt.
 
-pharago.register_formatter{
+enzo.register_formatter{
   name = 'unix-epoch',
   detect = function(value, field)
     -- Groessen-Felder (10-stellige Byte-Zahlen) sind keine Epochen.
     return not (field:find('_bytes$') or field:find('size$'))
-      and pharago.util.is_epoch(value)
+      and enzo.util.is_epoch(value)
   end,
   render = function(value)
-    return pharago.util.epoch_to_iso(value)
+    return enzo.util.epoch_to_iso(value)
   end,
 }
 
-pharago.register_formatter{
+enzo.register_formatter{
   name = 'iso-timestamp-pretty',
   detect = function(value, field)
     if type(value) ~= 'string' then return false end
@@ -33,7 +33,7 @@ pharago.register_formatter{
   end,
 }
 
-pharago.register_formatter{
+enzo.register_formatter{
   name = 'duration-pretty',
   detect = function(value, field)
     if type(value) ~= 'number' or value < 0 then return false end
@@ -45,7 +45,7 @@ pharago.register_formatter{
   end,
 }
 
-pharago.register_formatter{
+enzo.register_formatter{
   name = 'bytes-human',
   detect = function(value, field)
     if type(value) ~= 'number' or value < 0 then return false end

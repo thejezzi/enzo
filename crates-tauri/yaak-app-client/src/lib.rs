@@ -66,7 +66,7 @@ mod import;
 mod lua_formatters;
 mod models_ext;
 mod notifications;
-mod pharago_login;
+mod enzo_login;
 mod plugin_events;
 mod plugins_ext;
 mod render;

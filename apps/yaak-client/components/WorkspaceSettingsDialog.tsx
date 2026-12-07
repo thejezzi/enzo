@@ -34,7 +34,7 @@ import {
   type WorkspaceRole,
 } from "../lib/serverWorkspaces";
 import { showToast } from "../lib/toast";
-import type { PharagoLoginResult } from "@yaakapp-internal/rpc-schema";
+import type { EnzoLoginResult } from "@yaakapp-internal/rpc-schema";
 import { CopyIconButton } from "./CopyIconButton";
 import { Button } from "./core/Button";
 import { Chip } from "./core/Chip";
@@ -95,7 +95,7 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
   const signInWithBrowser = async () => {
     setSigningIn(true);
     try {
-      const result = await rpc<PharagoLoginResult>("cmd_pharago_login", {
+      const result = await rpc<EnzoLoginResult>("cmd_enzo_login", {
         runnerUrl: serverExec.runnerUrl,
       });
       await setServerExecutionSettings(workspaceId, {
@@ -104,13 +104,13 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
         runnerUser: result.user,
       });
       showToast({
-        id: "pharago-login",
+        id: "enzo-login",
         color: "success",
         message: `Signed in as ${result.user.email}`,
       });
     } catch (err) {
       showToast({
-        id: "pharago-login",
+        id: "enzo-login",
         color: "danger",
         message: `Sign-in failed: ${String(err)}`,
       });
@@ -220,7 +220,7 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
               <Checkbox
                 size="md"
                 title="Run requests on server"
-                help="Send HTTP and gRPC requests via the pharago runner instead of this machine. Authentication plugins and cookie jars are not applied remotely yet."
+                help="Send HTTP and gRPC requests via the Enzo server instead of this machine. Authentication plugins and cookie jars are not applied remotely yet."
                 checked={serverExec.runOnServer === true}
                 onChange={(runOnServer) =>
                   fireAndForget(
@@ -346,7 +346,7 @@ export function WorkspaceSettingsDialog({ workspaceId, hide, tab }: Props) {
 }
 
 /**
- * The Team tab: server-side workspaces from the pharago runner (W1: read-only
+ * The Team tab: server-side workspaces from the Enzo server (read-only
  * alongside local workspaces — no switching, no sync). Requires a runner
  * token, which is obtained via "Sign in with browser" on the Workspace tab.
  */
@@ -390,8 +390,8 @@ export function TeamSettings({
       <SettingsList className="space-y-3 pb-3">
         {/* Plain hint, not a Banner: the tab is informational, not an error */}
         <p className="text-sm text-secondary">
-          Team workspaces live on the pharago runner. Sign in with the browser on the Workspace tab
-          to see and manage them here.
+          Team workspaces live on the Enzo server. Sign in with the browser on the Workspace tab to
+          see and manage them here.
         </p>
         <div>
           <Button variant="border" size="xs" onClick={onGoToSignIn}>
@@ -409,7 +409,7 @@ export function TeamSettings({
     try {
       const ws = await createServerWorkspace({ runnerUrl, runnerToken, name: trimmed });
       showToast({
-        id: "pharago-ws-create",
+        id: "enzo-ws-create",
         color: "success",
         message: `Created workspace ${ws.name}`,
       });
@@ -418,7 +418,7 @@ export function TeamSettings({
       setReloadKey((k) => k + 1);
     } catch (err) {
       showToast({
-        id: "pharago-ws-create",
+        id: "enzo-ws-create",
         color: "danger",
         message: `Create failed: ${errorMessage(err)}`,
       });
@@ -518,7 +518,7 @@ function ServerWorkspaceRow({
         role,
       });
       showToast({
-        id: "pharago-ws-member",
+        id: "enzo-ws-member",
         color: "success",
         message: `Added ${member.email ?? member.id} as ${member.role}`,
       });
@@ -527,7 +527,7 @@ function ServerWorkspaceRow({
       loadMembers();
     } catch (err) {
       showToast({
-        id: "pharago-ws-member",
+        id: "enzo-ws-member",
         color: "danger",
         message: `Add member failed: ${errorMessage(err)}`,
       });
@@ -540,7 +540,7 @@ function ServerWorkspaceRow({
     try {
       await removeMember({ runnerUrl, runnerToken, workspaceId: workspace.id, userId: member.id });
       showToast({
-        id: "pharago-ws-member",
+        id: "enzo-ws-member",
         color: "success",
         message: `Removed ${member.email ?? member.id}`,
       });
@@ -548,7 +548,7 @@ function ServerWorkspaceRow({
       loadMembers();
     } catch (err) {
       showToast({
-        id: "pharago-ws-member",
+        id: "enzo-ws-member",
         color: "danger",
         message: `Remove failed: ${errorMessage(err)}`,
       });

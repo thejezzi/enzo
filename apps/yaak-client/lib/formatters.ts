@@ -20,7 +20,7 @@ export async function tryFormatJson(text: string): Promise<string> {
   return text;
 }
 
-/** Formats through pharago's sandboxed Lua formatters (epoch → ISO, `_ms`, `*_bytes`, ...) */
+/** Formats through enzo's sandboxed Lua formatters (epoch → ISO, `_ms`, `*_bytes`, ...) */
 export async function tryFormatJsonLua(text: string): Promise<string> {
   if (text === "") return text;
 

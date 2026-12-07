@@ -221,14 +221,14 @@ pub struct CmdLuaFormatJsonReq {
 #[derive(Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "gen_rpc.ts")]
-pub struct CmdPharagoLoginReq {
+pub struct CmdEnzoLoginReq {
     pub runner_url: String,
 }
 
 /// The authenticated runner user, as the runner's `/auth/callback` reports it.
 #[derive(Debug, Serialize, TS)]
 #[ts(export, export_to = "gen_rpc.ts")]
-pub struct PharagoUser {
+pub struct EnzoUser {
     pub id: String,
     pub email: String,
     pub role: String,
@@ -239,10 +239,10 @@ pub struct PharagoUser {
 #[derive(Debug, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export, export_to = "gen_rpc.ts")]
-pub struct PharagoLoginResult {
+pub struct EnzoLoginResult {
     pub token: String,
     pub expires_at: Option<String>,
-    pub user: PharagoUser,
+    pub user: EnzoUser,
 }
 
 #[derive(Debug, Deserialize, TS)]
@@ -1003,7 +1003,7 @@ macro_rules! with_commands {
     cmd_send_ephemeral_request(CmdSendEphemeralRequestReq) -> EphemeralHttpResponse,
     cmd_format_json(CmdFormatJsonReq) -> String,
     cmd_lua_format_json(CmdLuaFormatJsonReq) -> String,
-    cmd_pharago_login(CmdPharagoLoginReq) -> PharagoLoginResult,
+    cmd_enzo_login(CmdEnzoLoginReq) -> EnzoLoginResult,
     cmd_format_graphql(CmdFormatGraphqlReq) -> String,
     cmd_http_response_body(CmdHttpResponseBodyReq) -> FilterResponse,
     cmd_http_response_body_path(CmdHttpResponseBodyPathReq) -> Option<String>,
