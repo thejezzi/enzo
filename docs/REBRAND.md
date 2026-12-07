@@ -70,6 +70,22 @@ ausgeblendet, weil sie Yaak-Dienste öffnen würden.
 - `ImportSourceList` nennt weiterhin „Yaak exports", weil damit der Import von Dateien aus der
   echten Yaak-App gemeint ist.
 
+## Konflikt-Hotspots bei künftigen Upstream-Merges
+
+Diese Dateien ändert Upstream häufig und wir ändern je nur wenige Zeilen. Bei einem Konflikt in
+diesen Dateien immer unsere Zeilen behalten und die umgebenden Upstream-Änderungen übernehmen:
+
+| Datei                                        | Upstream-Änderungen (letzte 300 Commits) | Unsere Zeilen                                                                               |
+| -------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `crates-tauri/yaak-app-client/src/lib.rs`    | 37                                       | `EnzoProjects`, Frühabbruch in `cmd_check_for_updates`                                      |
+| `crates-proxy/yaak-proxy-lib/src/lib.rs`     | 31                                       | drei sichtbare Fehlertexte (`ANOTHER_APP_OWNS`, `STOPPED_MID_STREAM`, `STOPPED_MID_TUNNEL`) |
+| `apps/yaak-proxy/components/FlowList.tsx`    | 22                                       | „Saved to Enzo"                                                                             |
+| `apps/yaak-proxy/components/ProxyLayout.tsx` | 20                                       | Kommentar                                                                                   |
+| `apps/yaak-client/vite.config.ts`            | 11                                       | Fenstertitel                                                                                |
+
+Alle übrigen Änderungen liegen in Dateien, die Upstream selten oder nie anfasst
+(`tauri*.conf.json`, `index.html`, `NOTICE.md`), oder in Dateien, die ohnehin nur uns gehören.
+
 ## Icons neu erzeugen
 
 ```bash
