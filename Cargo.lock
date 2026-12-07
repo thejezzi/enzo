@@ -5820,6 +5820,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "pem"
+version = "4.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d354a98a3d1251555de99e8fdd8afda05573c31b82f59063a7b0a29b5527f120"
+dependencies = [
+ "base64 0.23.1",
+ "serde_core",
+]
+
+[[package]]
 name = "pem-rfc7468"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6604,7 +6614,7 @@ version = "0.13.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "75e669e5202259b5314d1ea5397316ad400819437857b90861765f24c4cf80a2"
 dependencies = [
- "pem",
+ "pem 3.0.6",
  "ring",
  "rustls-pki-types",
  "time",
@@ -11547,7 +11557,7 @@ dependencies = [
  "hyper-util",
  "libc",
  "log 0.4.35",
- "pem",
+ "pem 4.0.0",
  "rcgen",
  "reqwest",
  "rustls",
@@ -11734,7 +11744,7 @@ version = "0.1.0"
 dependencies = [
  "log 0.4.35",
  "p12",
- "pem",
+ "pem 4.0.0",
  "rustls",
  "rustls-pemfile",
  "rustls-platform-verifier",
