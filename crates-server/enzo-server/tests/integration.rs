@@ -27,7 +27,7 @@ async fn http_execution_streams_ordered_events() {
         "/hello",
         axum::routing::post(|| async {
             axum::response::Response::builder()
-                .header("x-pharago-echo", "custom-value-1")
+                .header("x-enzo-echo", "custom-value-1")
                 .header("Content-Type", "application/json")
                 .body(axum::body::Body::from(r#"{"hello":"world"}"#))
                 .unwrap()
@@ -37,7 +37,7 @@ async fn http_execution_streams_ordered_events() {
 
     // The runner
     let (runner_url, runner_task) =
-        spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await)
+        spawn_app(enzo_server::router_with_auth(enzo_server::AuthConfig::disabled()).await)
             .await;
 
     // POST /execute
@@ -102,11 +102,11 @@ async fn http_execution_streams_ordered_events() {
         "event order: {events:?}"
     );
     assert_eq!(events[0]["kind"], "started");
-    assert_eq!(events[0]["location"]["Remote"]["runner"], "pharago-server");
+    assert_eq!(events[0]["location"]["Remote"]["runner"], "enzo-server");
     assert_eq!(events[2]["status"], 200);
     let resp_headers = events[2]["headers"].as_array().expect("response_headers carries headers");
     assert!(
-        resp_headers.iter().any(|h| h[0] == "x-pharago-echo" && h[1] == "custom-value-1"),
+        resp_headers.iter().any(|h| h[0] == "x-enzo-echo" && h[1] == "custom-value-1"),
         "custom response header flows through: {resp_headers:?}"
     );
     assert!(
@@ -243,7 +243,7 @@ fn grpc_spec(
 async fn grpc_unary_execution_streams_full_event_sequence() {
     let server = grpc_test_server::spawn().await;
     let (runner_url, task) =
-        spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await)
+        spawn_app(enzo_server::router_with_auth(enzo_server::AuthConfig::disabled()).await)
             .await;
 
     let (kinds, events) = run_grpc_and_collect(
@@ -270,7 +270,7 @@ async fn grpc_unary_execution_streams_full_event_sequence() {
         ],
         "events: {events:?}"
     );
-    assert_eq!(events[0]["location"]["Remote"]["runner"], "pharago-server");
+    assert_eq!(events[0]["location"]["Remote"]["runner"], "enzo-server");
     assert_eq!(events[1]["headers"][0][0], "x-test");
     assert_eq!(events[2]["payload_json"], r#"{"text":"hello grpc"}"#);
     assert_eq!(events[3]["status"], 200);
@@ -295,7 +295,7 @@ async fn grpc_unary_execution_streams_full_event_sequence() {
 async fn grpc_server_streaming_emits_multiple_response_messages() {
     let server = grpc_test_server::spawn().await;
     let (runner_url, task) =
-        spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await)
+        spawn_app(enzo_server::router_with_auth(enzo_server::AuthConfig::disabled()).await)
             .await;
 
     let (kinds, events) = run_grpc_and_collect(
@@ -338,7 +338,7 @@ async fn grpc_server_streaming_emits_multiple_response_messages() {
 async fn grpc_unknown_method_fails_cleanly() {
     let server = grpc_test_server::spawn().await;
     let (runner_url, task) =
-        spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await)
+        spawn_app(enzo_server::router_with_auth(enzo_server::AuthConfig::disabled()).await)
             .await;
 
     let (kinds, events) = run_grpc_and_collect(
@@ -358,7 +358,7 @@ async fn grpc_unknown_method_fails_cleanly() {
 async fn grpc_deadline_exceeded_fails() {
     let server = grpc_test_server::spawn().await;
     let (runner_url, task) =
-        spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await)
+        spawn_app(enzo_server::router_with_auth(enzo_server::AuthConfig::disabled()).await)
             .await;
 
     let (kinds, events) = run_grpc_and_collect(
@@ -381,7 +381,7 @@ async fn grpc_deadline_exceeded_fails() {
 #[tokio::test]
 async fn grpc_unavailable_endpoint_fails() {
     let (runner_url, task) =
-        spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await)
+        spawn_app(enzo_server::router_with_auth(enzo_server::AuthConfig::disabled()).await)
             .await;
 
     // Nothing listens on port 1
@@ -401,7 +401,7 @@ async fn grpc_unavailable_endpoint_fails() {
 #[tokio::test]
 async fn unknown_execution_id_fails_on_ws() {
     let (runner_url, task) =
-        spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await)
+        spawn_app(enzo_server::router_with_auth(enzo_server::AuthConfig::disabled()).await)
             .await;
     let (ws, _) = tokio_tungstenite::connect_async(format!(
         "{}/execute/does-not-exist/events",
@@ -429,7 +429,7 @@ async fn unknown_execution_id_fails_on_ws() {
 async fn failed_targets_produce_failed_event() {
     // Nothing listens on port 1
     let (runner_url, task) =
-        spawn_app(pharago_server::router_with_auth(pharago_server::AuthConfig::disabled()).await)
+        spawn_app(enzo_server::router_with_auth(enzo_server::AuthConfig::disabled()).await)
             .await;
     let client = reqwest::Client::new();
     let resp = client

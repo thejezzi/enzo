@@ -15,7 +15,7 @@ export function ServerExecToggle({ workspaceId }: { workspaceId: string }) {
       icon="rocket"
       size="sm"
       iconSize="sm"
-      title={on ? "Running on server — click to run locally" : "Run on server (pharago runner)"}
+      title={on ? "Running on Enzo — click to run locally" : "Run on Enzo server"}
       color={on ? "primary" : "default"}
       onClick={() => {
         if (settings == null) return;

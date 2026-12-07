@@ -3,7 +3,7 @@ name = "lua-formatters"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "Sandboxed Lua UI formatter engine for pharago"
+description = "Sandboxed Lua UI formatter engine for enzo"
 
 [dependencies]
 mlua = { version = "0.12.2", features = ["lua54", "vendored", "serialize"] }

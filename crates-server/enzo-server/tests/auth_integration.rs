@@ -8,9 +8,9 @@ use std::time::Duration;
 use axum::Router;
 use execution_core::{ExecutionRequest, HttpRequestSpec};
 use futures_util::StreamExt;
-use pharago_auth::{AuthDb, Role, create_session};
-use pharago_server::{AuthConfig, AuthDbSource};
-use pharago_test_oidc::{TEST_EMAIL, TEST_SUB, TestProvider, spawn_test_provider};
+use enzo_auth::{AuthDb, Role, create_session};
+use enzo_server::{AuthConfig, AuthDbSource};
+use enzo_test_oidc::{TEST_EMAIL, TEST_SUB, TestProvider, spawn_test_provider};
 use reqwest::redirect::Policy;
 use serde_json::Value;
 use tokio_tungstenite::tungstenite::Message;
@@ -36,7 +36,7 @@ async fn spawn_authed_app() -> (String, String, TestProvider) {
     let (admin_token, _) = create_session(&db, &admin.id, 3600).unwrap();
 
     let provider = spawn_test_provider().await;
-    let app = pharago_server::router_with_auth(AuthConfig {
+    let app = enzo_server::router_with_auth(AuthConfig {
         enabled: true,
         db: AuthDbSource::Existing(db),
         issuer: Some(provider.issuer.clone()),
@@ -85,7 +85,7 @@ async fn login_test_user(base: &str, provider: &TestProvider) -> (String, Value)
         http.get(format!("{base}/auth/callback?code={code}&state={state}")).send().await.unwrap();
     // Cookie contract: the callback sets the session cookie for browser-WS.
     let cookie = resp.headers()["set-cookie"].to_str().unwrap().to_string();
-    assert!(cookie.starts_with("pharago_token="), "set-cookie: {cookie}");
+    assert!(cookie.starts_with("enzo_token="), "set-cookie: {cookie}");
     assert!(cookie.contains("HttpOnly") && cookie.contains("Path=/"), "set-cookie: {cookie}");
     assert!(cookie.contains("SameSite=Lax"), "set-cookie: {cookie}");
 
@@ -150,7 +150,7 @@ async fn full_login_flow_yields_working_session_and_me() {
     // Cookie fallback works too (browser WebSocket clients).
     let resp = reqwest::Client::new()
         .get(format!("{base}/auth/me"))
-        .header("Cookie", format!("pharago_token={token}"))
+        .header("Cookie", format!("enzo_token={token}"))
         .send()
         .await
         .unwrap();
@@ -243,7 +243,7 @@ async fn non_admin_cannot_manage_users_but_admin_can() {
 
     let provider = spawn_test_provider().await;
     let base = spawn_app(
-        pharago_server::router_with_auth(AuthConfig {
+        enzo_server::router_with_auth(AuthConfig {
             enabled: true,
             db: AuthDbSource::Existing(db),
             issuer: Some(provider.issuer.clone()),
@@ -357,7 +357,7 @@ async fn viewer_cannot_execute_but_editor_can() {
 
     let provider = spawn_test_provider().await;
     let base = spawn_app(
-        pharago_server::router_with_auth(AuthConfig {
+        enzo_server::router_with_auth(AuthConfig {
             enabled: true,
             db: AuthDbSource::Existing(db),
             issuer: Some(provider.issuer.clone()),
@@ -523,7 +523,7 @@ async fn workspace_lifecycle_and_member_guards() {
 
 #[tokio::test]
 async fn disabled_auth_leaves_everything_open() {
-    let base = spawn_app(pharago_server::router_with_auth(AuthConfig::disabled()).await).await;
+    let base = spawn_app(enzo_server::router_with_auth(AuthConfig::disabled()).await).await;
     let client = reqwest::Client::new();
 
     let spec = ExecutionRequest::Http(HttpRequestSpec {
@@ -533,7 +533,7 @@ async fn disabled_auth_leaves_everything_open() {
         body: None,
     });
     let resp = client.post(format!("{base}/execute")).json(&spec).send().await.unwrap();
-    assert_eq!(resp.status(), 200, "PHARAGO_AUTH=0 keeps /execute open without a token");
+    assert_eq!(resp.status(), 200, "ENZO_AUTH=0 keeps /execute open without a token");
     assert!(resp.json::<Value>().await.unwrap()["executionId"].is_string());
 
     let resp = client.get(format!("{base}/users")).send().await.unwrap();
@@ -546,7 +546,7 @@ async fn spawn_app_with_admin_lists(
     admin_emails: Vec<String>,
 ) -> (String, TestProvider) {
     let provider = spawn_test_provider().await;
-    let app = pharago_server::router_with_auth(AuthConfig {
+    let app = enzo_server::router_with_auth(AuthConfig {
         enabled: true,
         db: AuthDbSource::InMemory,
         issuer: Some(provider.issuer.clone()),
@@ -668,7 +668,7 @@ async fn spawn_app_with_role(role: Role) -> (String, String) {
     let db = AuthDb::open_in_memory().unwrap();
     let token = seeded_token(&db, "q-sub", "q@example.local", role);
     let provider = spawn_test_provider().await;
-    let app = pharago_server::router_with_auth(AuthConfig {
+    let app = enzo_server::router_with_auth(AuthConfig {
         enabled: true,
         db: AuthDbSource::Existing(db),
         issuer: Some(provider.issuer.clone()),

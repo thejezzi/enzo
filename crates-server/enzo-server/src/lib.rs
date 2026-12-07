@@ -1,4 +1,4 @@
-//! pharago remote execution runner.
+//! enzo remote execution runner.
 //!
 //! Executes requests with the yaak engines (HTTP and gRPC via server reflection)
 //! and streams [`execution_core::ExecutionEvent`]s back to the client:
@@ -8,7 +8,7 @@
 //!   message (replay of events that already happened, then live), closing
 //!   after the terminal event (Completed / Cancelled / Failed)
 //!
-//! When auth is enabled (default; `PHARAGO_AUTH=0` turns it off) all routes
+//! When auth is enabled (default; `ENZO_AUTH=0` turns it off) all routes
 //! require a session token; see [`auth`].
 
 use std::collections::{BTreeMap, HashMap};
@@ -48,8 +48,8 @@ struct ExecutionEntry {
     tx: broadcast::Sender<ExecutionEvent>,
 }
 
-/// The router as configured by the environment (`PHARAGO_AUTH`,
-/// `PHARAGO_AUTH_DB`, `PHARAGO_OIDC_ISSUER`, ...). See [`AuthConfig::from_env`].
+/// The router as configured by the environment (`ENZO_AUTH`,
+/// `ENZO_AUTH_DB`, `ENZO_OIDC_ISSUER`, ...). See [`AuthConfig::from_env`].
 pub async fn router() -> Router {
     auth::router_with_auth(AuthConfig::from_env()).await
 }
@@ -83,7 +83,7 @@ pub(crate) async fn allow_webview_cors(req: Request, next: Next) -> Response {
 
 /// The name this runner reports in `Started` events.
 fn runner_name() -> String {
-    std::env::var("PHARAGO_RUNNER_NAME").unwrap_or_else(|_| "pharago-server".to_string())
+    std::env::var("ENZO_RUNNER_NAME").unwrap_or_else(|_| "enzo-server".to_string())
 }
 
 fn now_ms() -> u64 {

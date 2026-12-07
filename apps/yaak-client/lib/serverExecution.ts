@@ -23,7 +23,7 @@ import { renderTemplate } from "../hooks/useRenderTemplate";
 import { showToast } from "./toast";
 
 /**
- * Client integration for the pharago remote execution runner (B1).
+ * Client integration for the enzo remote execution runner (B1).
  *
  * The webview itself POSTs to the runner (`POST /execute`), opens the event
  * WebSocket (`GET /execute/:id/events`), and maps the collected
@@ -52,7 +52,7 @@ export const DEFAULT_SERVER_EXEC_SETTINGS: ServerExecSettings = {
 
 /** KeyValue storage key suffixes; the workspace id is appended. */
 export function serverExecSettingsKey(workspaceId: string): string[] {
-  return ["pharago_server_exec", workspaceId];
+  return ["enzo_server_exec", workspaceId];
 }
 
 /** Events of the most recent server executions, keyed by response id (in-memory only). */

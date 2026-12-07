@@ -1,6 +1,6 @@
-//! pharago auth foundation: OIDC login (Authorization Code + PKCE), ID-token
+//! enzo auth foundation: OIDC login (Authorization Code + PKCE), ID-token
 //! validation, opaque sessions, roles, and the users/sessions/workspaces/
-//! memberships SQLite schema. Standalone and testable; pharago-server wires
+//! memberships SQLite schema. Standalone and testable; enzo-server wires
 //! this in later.
 
 mod db;

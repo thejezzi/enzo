@@ -1,7 +1,7 @@
 //! Minimal local OIDC provider (Authorization Code + PKCE S256, RS256) for
-//! pharago end-to-end auth tests. Implicitly authorizes a single fixed test
+//! enzo end-to-end auth tests. Implicitly authorizes a single fixed test
 //! user. TEST-ONLY: no real users, no TLS, no persistence, and the token
-//! endpoint honors a `pharago_test_exp` form field to override the ID-token
+//! endpoint honors a `enzo_test_exp` form field to override the ID-token
 //! `exp` (used to test expiry handling).
 
 use axum::Router;
@@ -146,7 +146,7 @@ async fn token(
         return (StatusCode::BAD_REQUEST, "unsupported grant_type").into_response();
     }
     // TEST-ONLY hook: lets tests mint already-expired tokens.
-    let exp_override = form.get("pharago_test_exp").and_then(|v| v.parse::<i64>().ok());
+    let exp_override = form.get("enzo_test_exp").and_then(|v| v.parse::<i64>().ok());
 
     if get("code").is_empty() {
         return (StatusCode::BAD_REQUEST, "invalid_grant").into_response();
@@ -173,7 +173,7 @@ async fn token(
     .into_response()
 }
 
-/// S256 code challenge, shared with pharago-auth's expectations.
+/// S256 code challenge, shared with enzo-auth's expectations.
 pub fn challenge_s256(verifier: &str) -> String {
     use sha2::Digest;
     b64url(Sha256::digest(verifier.as_bytes()).as_slice())

@@ -1,4 +1,4 @@
-//! Browser-based login for the pharago runner.
+//! Browser-based login for the enzo runner.
 //!
 //! The runner delegates authentication to an OIDC provider, so the client
 //! cannot collect credentials itself. Instead it binds an ephemeral loopback
@@ -15,7 +15,7 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use url::Url;
-use yaak_rpc_schema::{PharagoLoginResult, PharagoUser};
+use yaak_rpc_schema::{EnzoLoginResult, EnzoUser};
 
 /// How long the whole flow (start, browser redirect, exchange) may take.
 pub const DEFAULT_LOGIN_TIMEOUT: Duration = Duration::from_secs(120);
@@ -49,7 +49,7 @@ struct CallbackUser {
 pub async fn loopback_login(
     runner_url: &str,
     open_browser: impl Fn(String) + Send + 'static,
-) -> Result<PharagoLoginResult, String> {
+) -> Result<EnzoLoginResult, String> {
     loopback_login_with_timeout(runner_url, open_browser, DEFAULT_LOGIN_TIMEOUT).await
 }
 
@@ -58,7 +58,7 @@ pub async fn loopback_login_with_timeout(
     runner_url: &str,
     open_browser: impl Fn(String) + Send + 'static,
     timeout: Duration,
-) -> Result<PharagoLoginResult, String> {
+) -> Result<EnzoLoginResult, String> {
     match tokio::time::timeout(timeout, login(runner_url, open_browser)).await {
         Ok(result) => result,
         Err(_) => Err(format!(
@@ -71,7 +71,7 @@ pub async fn loopback_login_with_timeout(
 async fn login(
     runner_url: &str,
     open_browser: impl Fn(String) + Send + 'static,
-) -> Result<PharagoLoginResult, String> {
+) -> Result<EnzoLoginResult, String> {
     let base = Url::parse(runner_url).map_err(|e| format!("Runner URL is invalid: {e}"))?;
 
     // The listener decides the redirect_uri, so bind it first.
@@ -104,10 +104,10 @@ async fn login(
     let response: CallbackResponse = serde_json::from_str(&body)
         .map_err(|e| format!("Runner sent an unexpected /auth/callback response: {e}"))?;
 
-    Ok(PharagoLoginResult {
+    Ok(EnzoLoginResult {
         token: response.token,
         expires_at: response.expires_at.map(|e| e.to_string()),
-        user: PharagoUser {
+        user: EnzoUser {
             id: response.user.id,
             email: response.user.email,
             role: response.user.role,

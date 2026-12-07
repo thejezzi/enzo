@@ -81,7 +81,7 @@ describe("buildGrpcRequestSpec", () => {
 describe("executionEventsToGrpcModels", () => {
   test("maps a unary execution: messages, trailers, closed OK connection", () => {
     const events = [
-      ev({ seq: 1, kind: "started", location: { Remote: { runner: "pharago-server" } } }),
+      ev({ seq: 1, kind: "started", location: { Remote: { runner: "enzo-server" } } }),
       ev({ seq: 2, kind: "request_headers", headers: [["x-test", "1"]] }),
       ev({ seq: 3, kind: "request_message", payload_json: JSON.stringify('{"name":"Ada"}') }),
       ev({ seq: 4, kind: "response_headers", status: 200, headers: [] }),

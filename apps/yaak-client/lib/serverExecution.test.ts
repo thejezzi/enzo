@@ -44,7 +44,7 @@ function ev(partial: Partial<ExecutionEvent> & { kind: string; seq: number }): E
 describe("executionEventsToHttpResponse", () => {
   test("maps a happy execution to a closed response with decoded body", () => {
     const events = [
-      ev({ seq: 1, kind: "started", location: { Remote: { runner: "pharago-server" } } }),
+      ev({ seq: 1, kind: "started", location: { Remote: { runner: "enzo-server" } } }),
       ev({ seq: 2, kind: "request_headers", headers: [["accept", "application/json"]] }),
       ev({
         seq: 3,

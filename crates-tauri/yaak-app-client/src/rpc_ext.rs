@@ -489,10 +489,10 @@ async fn cmd_lua_format_json<R: Runtime>(
         .unwrap_or(req.text))
 }
 
-async fn cmd_pharago_login<R: Runtime>(
+async fn cmd_enzo_login<R: Runtime>(
     ctx: ClientCtx<R>,
-    req: CmdPharagoLoginReq,
-) -> Result<PharagoLoginResult> {
+    req: CmdEnzoLoginReq,
+) -> Result<EnzoLoginResult> {
     // The browser must be opened off the login flow's own task: inject the
     // opener as the loopback login's open_browser callback.
     let app = ctx.window.app_handle().clone();
@@ -502,7 +502,7 @@ async fn cmd_pharago_login<R: Runtime>(
             warn!("Failed to open browser for sign-in: {e}");
         }
     };
-    crate::pharago_login::loopback_login(&req.runner_url, open_browser)
+    crate::enzo_login::loopback_login(&req.runner_url, open_browser)
         .await
         .map_err(crate::error::Error::GenericError)
 }

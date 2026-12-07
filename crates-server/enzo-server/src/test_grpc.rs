@@ -1,5 +1,5 @@
 //! Minimal in-process gRPC test server shared by the integration tests and
-//! the standalone `pharago-test-grpc` binary: a programmatic
+//! the standalone `enzo-test-grpc` binary: a programmatic
 //! FileDescriptorSet (no protoc) served by tonic, together with
 //! tonic-reflection so yaak-grpc's reflection-based client can discover the
 //! schema. Service "test.v1.Echo" with:

@@ -1,11 +1,11 @@
 import { parseRunnerBase } from "./serverExecution";
 
 /**
- * Client for the pharago runner's workspace/team API (W1 decision: local
+ * Client for the enzo runner's workspace/team API (W1 decision: local
  * workspaces stay the data store — server workspaces are only visible and
  * manageable here, never switched to and never synced).
  *
- * Roles mirror `Role` in crates-server/pharago-auth (serde lowercase):
+ * Roles mirror `Role` in crates-server/enzo-auth (serde lowercase):
  * admin | editor | runner | viewer.
  */
 

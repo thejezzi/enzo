@@ -1,7 +1,7 @@
 //! Run the test OIDC provider standalone: PORT (default 8619) and ISSUER
 //! (default http://127.0.0.1:{PORT}) env vars.
 
-use pharago_test_oidc::router;
+use enzo_test_oidc::router;
 
 #[tokio::main]
 async fn main() {
@@ -11,6 +11,6 @@ async fn main() {
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))
         .await
         .unwrap_or_else(|e| panic!("cannot bind 127.0.0.1:{port}: {e}"));
-    log::info!("pharago-test-oidc serving issuer {issuer} on port {port}");
+    log::info!("enzo-test-oidc serving issuer {issuer} on port {port}");
     axum::serve(listener, router(&issuer)).await.unwrap();
 }
