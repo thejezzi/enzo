@@ -264,7 +264,7 @@ describe("executeRemoteHttpRequest runner URL validation", () => {
         runnerUrl: "ftp://runner.example",
         environmentId: null,
       }),
-    ).rejects.toThrow("Runner-URL muss mit http:// oder https:// beginnen");
+    ).rejects.toThrow("Runner URL must start with http:// or https://");
   });
 
   test("rejects a malformed runner URL", async () => {
