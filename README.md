@@ -43,16 +43,19 @@ Prebuilt binaries are not published yet. Build from source:
 git clone <this repository> enzo
 cd enzo
 npm install
-npm run bootstrap
-npm run build
+make build      # release bundle at target/release/bundle/macos/Enzo.app
+make install    # copy it to /Applications
 ```
+
+`make install INSTALL_DIR=~/Applications` puts it elsewhere. The bundle is ad-hoc signed, so
+macOS asks for confirmation the first time it opens.
 
 Requirements: Node.js 24 or newer, Rust, and Vite+ (`vp`).
 
 ## Development
 
 ```bash
-npm run client:dev
+make dev
 ```
 
 Compiles the Tauri backend and opens the app against the Vite server on `localhost:1420`. The
@@ -60,6 +63,7 @@ first run takes several minutes.
 
 | Command                                              | Purpose                                                   |
 | ---------------------------------------------------- | --------------------------------------------------------- |
+| `make test`                                          | Rust tests, client type check and client tests            |
 | `cargo test --workspace --features wry`              | All Rust tests                                            |
 | `npx tsc --noEmit -p apps/yaak-client/tsconfig.json` | Client type check                                         |
 | `npx vp test --run apps/yaak-client`                 | Client tests                                              |
